@@ -18,11 +18,12 @@ from mcp_code.adapters import MCPCodeLangGraph
 mcp_lg = MCPCodeLangGraph.from_config("mcp.json")
 agent = create_agent(
     model="openai:gpt-4o",
-    tools=mcp_lg.tools(inline_api=True),
-    system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
+    tools=mcp_lg.tools(inline_api=True),  # Embeds the rendered Python API in run_mcp_code
+    system_prompt="You are an engineering ops assistant.",
 )
 ```
 
+- **Avoid duplicating the rendered API:** When `inline_api=True` (the default), the live Python API is already embedded inside the `run_mcp_code` tool description — pass your normal `system_prompt` instead of `mcp_lg.system_prompt(...)` to avoid sending the API block twice on every turn.
 - `return_command=False` *(default)*: uses `response_format="content_and_artifact"` so `ToolMessage.content` stays tiny while `ToolMessage.artifact` holds off-context files and the execution trace.
 - `return_command=True`: returns a LangGraph `Command(update=..., goto=...)`, automatically routing `ctx.set_control("approval_required", ...)` to your `human_review` node.
 

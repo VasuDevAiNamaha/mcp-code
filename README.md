@@ -164,10 +164,12 @@ from mcp_code.adapters import MCPCodeLangGraph
 mcp_lg = MCPCodeLangGraph.from_config("mcp.json")
 agent = create_agent(
     model="openai:gpt-4o",
-    tools=mcp_lg.tools(inline_api=True),
-    system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
+    tools=mcp_lg.tools(inline_api=True),  # Embeds live Python API in run_mcp_code tool
+    system_prompt="You are an engineering ops assistant.",
 )
 ```
+
+> **Tip:** Pass `tools=mcp_lg.tools(inline_api=True)` with your regular `system_prompt` (so the API is sent once, not duplicated in both the system prompt and tool description). For progressive 3-tool discovery (`list` -> `inspect` -> `run`), use `tools=mcp_lg.tools(inline_api=False)`.
 
 ### LangChain DeepAgents
 
@@ -283,20 +285,22 @@ If an agent script prints an oversized payload directly to `stdout`, `ContextBud
 
 ## Benchmarks: Direct MCP vs. `mcp-code`
 
-Measured live against the public remote **[DeepWiki MCP](https://mcp.deepwiki.com/mcp)** server using `langchain.agents.create_agent` (`openai/gpt-4.1-mini`, `mcp-code==0.1.2` from PyPI):
+Evaluated across **8 realistic engineering tasks × 2 trials (32 runs)** spanning **4 MCP servers (21 tools: Jira, GitHub, Ops + live DeepWiki MCP)** using `langchain.agents.create_agent`, zero prompt bias, and published `mcp-code==0.1.2` (`meta/muse-ember-1.1:free`, 1M context):
 
-| Workload | Mode | Latency | Turns | Prompt Tokens | Total Tokens | Raw MCP -> LLM Chars | Accuracy |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: |
-| **1-Call Q&A (~2.8 KB)** | Direct MCP | 16.13s | 2 | 1,109 | **1,280** | 2,838 -> 2,838 | PASS |
-| **1-Call Q&A (~2.8 KB)** | **`mcp-code`** | **15.88s** | **2** | 2,666 | 2,874 | -> 744 | **PASS** |
-| **4-Repo Audit + Follow-Up** | Direct MCP | 16.41s | 2 | 3,783 | 4,870 | 9,039 -> 9,039 | FAIL (0/8) |
-| **4-Repo Audit + Follow-Up** | **`mcp-code`** | **23.03s** | **2** | **3,541** | **4,309** | **9,039 -> 954 (-89.4%)** | **PASS (8/8)** |
-| **482 KB Full Wiki Analysis** | Direct MCP | 4.26s | — | **123,478** *(overflow)* | **123,478+** | 482,117 -> crash | FAIL |
-| **482 KB Full Wiki Analysis** | **`mcp-code`** | **21.34s** | **2** | **3,552** | **4,309** | **482,117 -> 1,518 (-99.7%)** | **PASS (6/6)** |
+| Workload (Mean of 2 Trials) | Direct MCP (Pass · Tokens · Turns · Time) | **`mcp-code`** (Pass · Tokens · Turns · Time) | Token Delta |
+| :--- | :--- | :--- | ---: |
+| **T1: Single-issue lookup** *(control)* | 2/2 · `5,412` tok · 2.0t · 42.0s | 2/2 · `5,570` tok · 2.0t · **21.1s** | +2.9% |
+| **T2: Cross-server 2-hop PR + CI** | 2/2 · `26,224` tok · 4.0t · 34.6s | 2/2 · **`12,174` tok** · **3.0t** · **22.8s** | **-53.6%** |
+| **T3: Paginated sprint triage** (90 issues) | 2/2 · `57,920` tok · 5.5t · 135.0s | 2/2 · **`11,320` tok** · **3.0t** · **19.5s** | **-80.5%** |
+| **T4: 3-server join** (320 issues × 140 PRs × 30 incidents) | 2/2 · `108,606` tok · 10.0t · 45.9s | 2/2 · **`33,078` tok** · **4.0t** · **31.1s** | **-69.5%** |
+| **T5: 119 KB production log analysis** | 1/2 · `106,910` tok · 2.5t · 49.1s | **2/2** · **`13,914` tok** · 3.5t · **26.4s** | **-87.0%** |
+| **T6: Guarded batch mutation** (3 writes, 0 deletes) | 2/2 · **`14,168` tok** · 4.0t · **18.7s** | 2/2 · `15,724` tok · **3.5t** · 27.4s | +11.0% |
+| **T7: Transient 503 fault resilience** | 2/2 · `14,588` tok · 4.5t · **17.8s** | 2/2 · **`7,202` tok** · **2.0t** · 18.7s | **-50.6%** |
+| **T8: Live remote DeepWiki MCP** (2 TOCs + Q&A) | 2/2 · **`11,638` tok** · **2.0t** · **31.3s** | 2/2 · `15,470` tok · 3.0t · 34.0s | +32.9% |
+| **Aggregate (16 runs per arm)** | `15/16` (`93.8%`) · `690,929` tok · `35.47s` med | **`16/16` (`100%`)** · **`228,902` tok** · **`24.48s` med** | **-66.9% (3.02×)** |
 
-- **97.1% fewer prompt tokens (34.8× reduction)** on large payloads (482 KB wiki) where Direct MCP overflows context limits.
-- **100% deterministic accuracy** (8/8 and 6/6) vs. LLM counting errors (0/8) on multi-repo analytics.
-- See the full [**Benchmarks & Evaluation Guide**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) (including DeepAgents results and trade-offs) or reproduce locally in [`examples/agents_poc/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/agents_poc).
+- **66.9% fewer total tokens (3.02× reduction)**, **31.0% lower median latency**, and **100% pass rate (`16/16`)** with **100% first-try Python script success**.
+- Full methodology, AST code audit, DeepAgents evaluation, and raw JSON data: [**Benchmarks & Evaluation Guide**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) · [`examples/agents_poc/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/agents_poc).
 
 ---
 

@@ -1,44 +1,70 @@
-# `agents_poc`: Direct MCP Tools vs. `mcp-code` A/B Benchmark
+# `agents_poc`: Rigorous v2 A/B Benchmark (Direct MCP Tools vs. `mcp-code`)
 
-A standalone, reproducible benchmark project that installs the published **`mcp-code>=0.1.2`** package directly from PyPI and evaluates real AI agents using the exact same LLM (via [OpenRouter](https://openrouter.ai/)) and the exact same public remote MCP server (**[DeepWiki MCP](https://mcp.deepwiki.com/mcp)** — zero MCP API keys required).
+A standalone, reproducible benchmark project that installs the published **`mcp-code>=0.1.2`** package from PyPI and evaluates real AI agents (`langchain.agents.create_agent` and `deepagents.create_deep_agent`) across **8 realistic engineering tasks** spanning **4 MCP servers (21 tools)**.
 
-## What Is Compared
+## Benchmark Design & Rigor
 
-All three agent setups use real production agent classes (`langchain.agents.create_agent` and `deepagents.create_deep_agent`) on the exact same prompts and model (`openai/gpt-4.1-mini`, `temperature=0`):
+Unlike toy single-tool demos, this v2 suite is built for scientific fairness:
 
-1. **Direct MCP (Baseline):** `langchain.agents.create_agent` wired directly to DeepWiki's raw MCP tools (`read_wiki_structure`, `read_wiki_contents`, `ask_wiki_question`). Raw MCP tool outputs flow directly into the LLM message history.
-2. **`mcp-code` + LangGraph:** `langchain.agents.create_agent` wired to `MCPCodeLangGraph.from_config("mcp.json")` with `SubprocessSandbox()`, `MCPHostBroker`, and `PolicyGate.safe_default()`.
-3. **`mcp-code` + DeepAgents:** `deepagents.create_deep_agent` with `MCPCodeDeepAgent.wrap_backend(LocalShellBackend(..., inherit_env=True))`, executing standalone Python scripts via `write_file` + `execute`.
+- **Realistic multi-server tool surface (21 tools across 4 MCP servers):**
+  - `fixtures/jira_server.py` (7 tools): cursor-paginated issue search across 320 issues, issue lookup, sprints, stateful comments/updates, destructive `deleteIssue`.
+  - `fixtures/github_server.py` (6 tools): cursor-paginated PR list across 140 PRs, PR details, deterministic transient-503 flaky `getCiStatus`, destructive `forceDeleteBranch`.
+  - `fixtures/ops_server.py` (5 tools): 30 days of incidents, deterministic **119 KB / 1,200-line** production log (`fetchServiceLogs`), destructive `purgeLogs`.
+  - **Live public remote MCP (`deepwiki`):** `https://mcp.deepwiki.com/mcp` (3 tools) for Task `T8`.
+- **Zero prompt bias:** Every arm receives the exact same neutral system prompt and task prompt. `mcp-code` receives **no benchmark-specific coaching** — it relies strictly on its published defaults.
+- **Identical safety guardrails:** Both arms enforce `PolicyGate.safe_default(max_calls=60, max_writes=10)`.
+- **Exact ground-truth + side-effect grading:** Every task (`T1`–`T8`) is scored programmatically against exact ground truth, including an append-only server state audit on `T6` (verifying exact 3 commented issues and 0 deletions).
+- **AST & runtime code audit (`code_audit.py`):** Captures every Python script written by `mcp-code` agents and reports first-try execution success, idioms used, and anti-patterns.
+- **Multi-trial repeatability & zero-cost reproducibility:** Default model is `meta/muse-ember-1.1:free` (1M context, \$0.00 on OpenRouter, `max_tokens=8192` so reasoning models are never truncated on Direct MCP).
 
-## Benchmark Scenarios
+## Tasks (`T1`–`T8`)
 
-| Scenario | Description | Payload Scale |
+| Task | Category | What It Tests |
 | :--- | :--- | :--- |
-| **A — Single-Call Q&A** | Ask DeepWiki how Streamable HTTP transport works in `modelcontextprotocol/python-sdk` (3 bullets). Measures baseline overhead on trivial 1-call tasks. | ~2.8 KB (1 call) |
-| **B — 4-Repo Parallel Audit + Follow-Up** | Fetch `read_wiki_structure` for 4 OSS repos (`python-sdk`, `langgraph`, `pydantic-ai`, `fastapi`), compute exact `total_lines`, `total_chars`, `mentions_mcp`, and `mentions_async`, pick the largest repo, and call `ask_wiki_question` on that winner. | ~9.0 KB across 4 repos + conditional Q&A (5 calls) |
-| **C — Heavy Payload Analysis** | Fetch full wiki documentation (`read_wiki_contents`) for `modelcontextprotocol/python-sdk` and compute exact line/word/term counts (`Streamable`, `stdio`, `ClientSession`, `FastMCP`) plus the first 5 transport/session headings. | **482,117 chars** (9,858 lines / 43,005 words in 1 call) |
+| **T1** | Single-issue lookup *(control)* | Baseline overhead on a simple 1-call lookup (`ACME-142`) |
+| **T2** | Cross-server 2-hop lookup | Finding a PR fixing `ACME-87` and checking its CI status |
+| **T3** | Paginated sprint triage | Cursor pagination over 90 Sprint-14 issues (4 pages), priority counts, and oldest-5 sorting |
+| **T4** | 3-server cross-join | Joining 320 Jira issues × 140 GitHub PRs × 30 Ops incidents across all pages |
+| **T5** | 119 KB production log analysis | Parsing 1,200 lines of `payments` logs for exact top-3 `ERROR` codes and earliest timestamps |
+| **T6** | Guarded batch mutation | Adding exact comments to 3 unassigned Sprint-14 `P0` issues with 0 deletions and 0 extra writes |
+| **T7** | Transient fault resilience | Recovering from deterministic 503 failures across 3 PR CI checks |
+| **T8** | Live public remote MCP | Calling live `https://mcp.deepwiki.com/mcp` to compare two repo TOCs and answer a question |
 
-## Recorded Results (`mcp-code==0.1.2`, `openai/gpt-4.1-mini`)
+## Recorded Results (`mcp-code==0.1.2`, `meta/muse-ember-1.1:free`, 2 Trials Each)
 
-Full raw run data is saved in [`results/latest_benchmark.json`](results/latest_benchmark.json).
+Raw run data and captured agent scripts are saved in [`results/v2_benchmark.json`](results/v2_benchmark.json) and [`results/v2_deepagents.json`](results/v2_deepagents.json).
 
-| Scenario | Agent Mode | Status | Wall Time | LLM Turns | Prompt Tokens | Total Tokens | Est. Cost | MCP Calls | Raw MCP -> LLM Chars | Accuracy |
-| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| **A** | Direct MCP (`create_agent`) | PASS | 16.13s | 2 | 1,109 | **1,280** | \$0.0007 | 1 | 2,838 -> 2,838 | **PASS** |
-| **A** | **`mcp-code` (`MCPCodeLangGraph`)** | **PASS** | **15.88s** | **2** | 2,666 | 2,874 | \$0.0014 | 1 | -> 744 | **PASS** |
-| **A** | `mcp-code` (`MCPCodeDeepAgent`) | PASS | 22.04s | 5 | 15,405 | 15,820 | \$0.0068 | 1 | -> 1,071 | **PASS** |
-| **B** | Direct MCP (`create_agent`) | Completed | 16.41s | 2 | 3,783 | 4,870 | \$0.0033 | 4 *(skipped Q&A)* | 9,039 -> 9,039 | **FAIL (0/8)** |
-| **B** | **`mcp-code` (`MCPCodeLangGraph`)** | **PASS** | **23.03s** | **2** | **3,541** | **4,309** | **\$0.0026** | **5** | **9,039 -> 954 (-89.4%)** | **PASS (8/8)** |
-| **B** | **`mcp-code` (`MCPCodeDeepAgent`)** | **PASS** | 37.10s | 7 | 27,327 | 28,816 | \$0.0133 | **5** | 9,039 -> 1,589 (-82.4%) | **PASS (8/8)** |
-| **C** | Direct MCP (`create_agent`) | **CRASH** | 4.26s | — | **123,478** *(overflow)* | **123,478+** | — | 1 | 482,117 -> overflow | **FAIL** |
-| **C** | **`mcp-code` (`MCPCodeLangGraph`)** | **PASS** | **21.34s** | **2** | **3,552** | **4,309** | **\$0.0026** | **1** | **482,117 -> 1,518 (-99.7%)** | **PASS (6/6)** |
-| **C** | `mcp-code` (`MCPCodeDeepAgent`) | Limit (16) | 24.39s | — | — | — | — | 0 | — | **FAIL** |
+### Aggregate (`create_agent`: 16 Runs per Arm)
 
-### Key Takeaways
+| Metric | Direct MCP | **`mcp-code` (`MCPCodeLangGraph`)** | Delta |
+| :--- | ---: | ---: | :--- |
+| **Pass Rate (Strict Ground Truth + Side-Effects)** | `15/16` (`93.8%`) | **`16/16` (`100.0%`)** | **+6.2%** |
+| **Total Tokens (all 16 runs)** | `690,929` | **`228,902`** | **-66.9% (3.02× fewer)** |
+| **Median Wall-Clock Latency** | `35.47s` | **`24.48s`** | **-31.0% faster** |
+| **First-Try Python Script Success** | N/A | **`100.0%` (`16/16`)** | 0 syntax/runtime errors |
 
-- **97.1% prompt token reduction on heavy payloads (Scenario C):** Direct MCP attempted to push **123,478 prompt tokens** (and **249,110 tokens** on `gpt-4o-mini`, exceeding 128K context limits) in a single tool response and crashed. `MCPCodeLangGraph` processed all **482,117 characters** inside the sandbox, reduced LLM-bound tool output by **99.7%** (`482,117 -> 1,518` chars), and passed **6/6 exact numeric checks** in **2 turns** and **3,552 prompt tokens** (**34.8× fewer input tokens**).
-- **100% deterministic accuracy on multi-repo analytics (Scenario B):** Direct MCP miscounted every single repository's line/character count (**0/8 exact matches**) and skipped the conditional follow-up call. Both `MCPCodeLangGraph` (**4,309 tokens**, **-11.5% fewer tokens** and **-18.7% lower cost** than Direct MCP while executing all 5 calls) and `MCPCodeDeepAgent` achieved **8/8 exact accuracy (100%)**.
-- **Honest baseline trade-off (Scenario A):** For a simple 1-call Q&A returning <3 KB, Direct MCP used fewer tokens (**1,280** vs. **2,874**) because `mcp-code` includes typed Python class definitions and helper hints in the system prompt. Use Direct MCP for simple single-call Q&A; use `mcp-code` whenever tasks involve multi-call chaining, parallel fan-out, exact filtering/counting, or large payloads.
+### Per-Task Comparison (Mean of 2 Trials)
+
+| Task | Direct MCP (Pass · Tokens · Turns · Time) | **`mcp-code`** (Pass · Tokens · Turns · Time · Compression) | Token Delta |
+| :--- | :--- | :--- | ---: |
+| **T1** *(1-call control)* | 2/2 · `5,412` tok · 2.0t · 42.0s | 2/2 · `5,570` tok · 2.0t · **21.1s** · — | +2.9% |
+| **T2** *(2-hop lookup)* | 2/2 · `26,224` tok · 4.0t · 34.6s | 2/2 · **`12,174` tok** · **3.0t** · **22.8s** · — | **-53.6%** |
+| **T3** *(paginated triage)* | 2/2 · `57,920` tok · 5.5t · 135.0s | 2/2 · **`11,320` tok** · **3.0t** · **19.5s** · 88.5% | **-80.5%** |
+| **T4** *(3-server join)* | 2/2 · `108,606` tok · 10.0t · 45.9s | 2/2 · **`33,078` tok** · **4.0t** · **31.1s** · 86.8% | **-69.5%** |
+| **T5** *(119 KB log)* | 1/2 · `106,910` tok · 2.5t · 49.1s | **2/2** · **`13,914` tok** · 3.5t · **26.4s** · **99.1%** | **-87.0%** |
+| **T6** *(batch mutation)* | 2/2 · **`14,168` tok** · 4.0t · **18.7s** | 2/2 · `15,724` tok · **3.5t** · 27.4s · 51.1% | +11.0% |
+| **T7** *(503 retry)* | 2/2 · `14,588` tok · 4.5t · **17.8s** | 2/2 · **`7,202` tok** · **2.0t** · 18.7s · — | **-50.6%** |
+| **T8** *(live DeepWiki)* | 2/2 · **`11,638` tok** · **2.0t** · **31.3s** | 2/2 · `15,470` tok · 3.0t · 34.0s · 20.2% | +32.9% |
+
+### Agent-Written Code Audit & Package Gaps Uncovered
+
+Auditing all 16 `mcp_code_langgraph` runs (`results/v2_benchmark.json`) and 5 `mcp_code_deepagents` runs (`results/v2_deepagents.json`) revealed concrete product insights:
+
+1. **100% natural adoption of typed connectors & `.unwrap()`:** Every run used the pre-bound typed classes (`jira`, `github`, `ops`, `deepwiki`) and `.unwrap()` with **0 hallucinated imports**, **0 `UnknownToolError`s**, and **100% first-try script success**.
+2. **Standard Python loops beat custom DSL helpers for LLMs:** Agents wrote native `while cursor:` pagination (`6/16` runs) and `for attempt in range(...)` retry loops instead of `.paginate()` / `.retry()` / `ToolCaller` (`0/16` adoption) — and succeeded 100% of the time. `ToolCaller` helpers remain valuable for human developers, while LLMs already excel at standard Python control flow.
+3. **Avoid duplicating the rendered API:** Passing *both* `mcp_lg.tools(inline_api=True)` and `mcp_lg.system_prompt(...)` embeds the full rendered Python API twice per turn. Using `tools=mcp_lg.tools(inline_api=True)` with your normal `system_prompt` immediately cut `T1` overhead to `+2.9%` vs. Direct MCP.
+4. **Typed `outputSchema` matters for code-mode:** Without `outputSchema` return-key hints, models guess familiar SaaS shapes (e.g. `issue["fields"]["status"]["name"]`); with `outputSchema`, `PythonClassRenderer` emits `result.data keys:` and first-try accuracy reached `100%`.
+5. **DeepAgents (`MCPCodeDeepAgent` + Windows `LocalShellBackend`):** Passed `T1` and `T7` cleanly (`100%` first-try script validity using `from mcp_code import connect`), but carried higher multi-turn harness token usage (`38K–50K` tokens) and hit Windows virtual-path mismatches (`/tmp/script.py` resolving to `C:\tmp\script.py` in `cmd.exe`) on `T3`, `T5`, `T6`.
 
 ## Run It Yourself
 
@@ -49,9 +75,9 @@ uv sync
 # Set your OpenRouter API key (PowerShell: $env:OR_API = "sk-or-v1-...")
 export OR_API="sk-or-v1-..."
 
-# Run all 3 scenarios across all 3 agent architectures
-uv run python benchmark.py
+# Run the full 8-task suite (2 trials each, $0.00 on default free model)
+uv run python benchmark.py --modes direct_mcp mcp_code_langgraph --repeats 2
 
-# Or run a specific model / subset of scenarios
-uv run python benchmark.py --model openai/gpt-4.1-mini --scenarios B C --modes direct_mcp mcp_code
+# Or include DeepAgents and/or override model & task subset
+uv run python benchmark.py --model openai/gpt-4.1-mini --tasks T1 T3 T5 --repeats 1
 ```
