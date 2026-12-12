@@ -1,16 +1,16 @@
 # `mcp-code`
 
-**Let AI agents and developers call any Model Context Protocol (MCP) server directly from standard Python — cutting token usage by up to 99.8% on real data workloads while keeping every OAuth token and API secret strictly off the sandbox.**
+<img src="assets/mcp-code-logo.svg" alt="mcp-code" width="340" />
 
-Built directly on the official [`mcp>=2.3`](https://github.com/modelcontextprotocol/python-sdk) Python SDK, `mcp-code` turns any stdio or Streamable HTTP MCP server into a typed, live-discovered Python coding interface with host-side authentication, caching, policy guardrails, and native integrations for **LangGraph / LangChain**, **DeepAgents**, **Google ADK**, and **CrewAI**.
+**Call any Model Context Protocol (MCP) server directly from Python — cut agent tokens up to 99.8% at scale with zero secrets in the sandbox.**
+
+Built on the official [`mcp>=2.3`](https://github.com/modelcontextprotocol/python-sdk) Python SDK, `mcp-code` gives code-writing AI agents and developers a typed Python interface over any `stdio` or Streamable HTTP MCP server, with host-side auth, caching, policy guardrails, and native adapters for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**.
 
 ---
 
 ## Why `mcp-code`? Measured Results at Scale
 
-Giving an agent raw MCP tools alongside a standalone `run_python` sandbox **does not solve context explosion** — MCP responses still have to pass through the LLM context window before Python can see them.
-
-When Python inside the sandbox can call MCP servers directly through `mcp-code`'s zero-secret host broker (`S1` Small → `S5` XXL: 17 MB / 115K-row SQLite + 12-page OAuth API + 2.30 MB JSONL event stream):
+Raw MCP tools — even paired with a separate `run_python` sandbox — still push every SQL row, API page, and log file through the LLM context window. When sandboxed Python calls MCP servers directly through `mcp-code`'s host broker (`S1` Small → `S5` XXL: 17 MB SQLite + 12-page OAuth API + 2.30 MB JSONL):
 
 | Workload Scale | Raw MCP + Separate Python (`mcp_plus_code`) | **`mcp-code`** (Python Calls MCP via Broker) | Impact |
 | :--- | ---: | ---: | :--- |
@@ -28,22 +28,26 @@ When Python inside the sandbox can call MCP servers directly through `mcp-code`'
 
 ```mermaid
 flowchart LR
-    subgraph Host["Host Process (Your Application — Trusted)"]
-        Reg["MCPRegistry\n(Official mcp>=2.3 SDK\nOAuth 2.1 · Bearer Headers · stdio env)"]
-        MW["PolicyGate · CacheMiddleware · Trace\n(Call/Write Caps · Read Cache · Audit Log)"]
-        Broker["MCPHostBroker\n(Loopback HTTP · Ephemeral Session Token)"]
-        Reg --- MW --- Broker
-    end
-
-    Broker <-->|"MCP_CODE_BRIDGE_URL\nMCP_CODE_BRIDGE_TOKEN\n(ZERO MCP secrets in sandbox)"| Sandbox
-
-    subgraph Sandbox["Isolated Sandbox (Subprocess / Docker / DeepAgents / ADK)"]
-        Code["Agent Python Script\nsqlite.execute_query(...).unwrap()\npayments_api.list_disputes(...).unwrap()"]
-        Guard["AgentContext & ContextBudgetGuard\n(Compact result to LLM · Full data on disk)"]
+    subgraph Sandbox["Isolated Sandbox"]
+        direction TB
+        Code["Agent Python Script<br/>Stripped env, zero MCP secrets"]
+        Guard["AgentContext &amp; Budget Guard<br/>Compact result to LLM"]
         Code --> Guard
     end
 
-    Broker -->|"Official mcp.Client\n(Attaches real OAuth/Bearer/stdio auth)"| MCPs["Any MCP Server\nSQLite · OAuth APIs · DeepWiki · GitHub · Jira"]
+    subgraph Host["Trusted Host Process"]
+        direction TB
+        Broker["MCPHostBroker<br/>Loopback HTTP Bridge"]
+        MW["PolicyGate, Cache &amp; Trace<br/>Budgets, Read Cache, Audit"]
+        Reg["MCPRegistry &amp; mcp.Client<br/>OAuth 2.1, Bearer, stdio env"]
+        Broker --> MW
+        MW --> Reg
+    end
+
+    MCPs["Any MCP Server<br/>SQLite, OAuth APIs, DeepWiki, GitHub"]
+
+    Code <-->|"Ephemeral session token only"| Broker
+    Reg -->|"Real OAuth, Bearer, or stdio auth"| MCPs
 ```
 
 ---

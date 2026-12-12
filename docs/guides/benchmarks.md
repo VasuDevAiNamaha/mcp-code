@@ -26,7 +26,7 @@ Across `S1`–`S5`, `mcp_code` processed **`2,618,753` characters** of raw MCP p
 
 ```mermaid
 xychart-beta
-    title "Total Tokens by Scale Tier (S1–S4, Capped at 1.5M for Scale — S4 Arm 2 Hit 9.11M)"
+    title "Total Tokens by Scale Tier (Capped at 1.5M; S4 Arm 2 Hit 9.11M)"
     x-axis ["S1 (1KB)", "S2 (85KB)", "S3 (300KB)", "S4 (2.3MB)", "S5 (XXL)"]
     y-axis "Total Tokens" 0 --> 1500000
     bar "mcp_plus_code" [7028, 116459, 1274999, 1500000, 34789]

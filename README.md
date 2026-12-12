@@ -1,89 +1,71 @@
 <div align="center">
 
-# `mcp-code`
+<img src="docs/assets/mcp-code-logo.svg" alt="mcp-code" width="380" />
 
-### Let AI agents and Python code call any MCP server directly — cutting token usage up to 99.8% at scale with zero-secret host-side authentication.
+**Call any MCP server directly from Python — cut agent tokens up to 99.8% at scale with zero secrets in the sandbox.**
 
-[![PyPI](https://img.shields.io/pypi/v/mcp-code.svg?color=blue)](https://pypi.org/project/mcp-code/)
-[![Python](https://img.shields.io/pypi/pyversions/mcp-code.svg)](https://pypi.org/project/mcp-code/)
-[![CI](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml/badge.svg)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml)
-[![Docs](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/docs.yml/badge.svg)](https://vasudevainamaha.github.io/mcp-code/)
-[![CodeQL](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml/badge.svg)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/mcp-code.svg?color=4F46E5&style=flat-square)](https://pypi.org/project/mcp-code/)
+[![Python](https://img.shields.io/pypi/pyversions/mcp-code.svg?color=0D9488&style=flat-square)](https://pypi.org/project/mcp-code/)
+[![CI](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/ci.yml?label=CI&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/docs.yml?label=Docs&style=flat-square)](https://vasudevainamaha.github.io/mcp-code/)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/codeql.yml?label=CodeQL&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0D9488.svg?style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE)
 
-[**Documentation**](https://vasudevainamaha.github.io/mcp-code/) · [**Benchmarks**](#why-mcp-code-proven-at-scale) · [**Authentication & Security**](#authentication--zero-secret-security) · [**Quickstart**](#quickstart) · [**Agent Frameworks**](#agent-framework-integrations) · [**Examples**](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples)
+[**Documentation**](https://vasudevainamaha.github.io/mcp-code/) · [**Benchmarks**](#benchmarks-at-scale) · [**Auth & Security**](#authentication--zero-secret-security) · [**Quickstart**](#quickstart) · [**Frameworks**](#agent-framework-integrations) · [**Examples**](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples)
 
 </div>
 
 ---
 
-## Why `mcp-code`? Proven at Scale
+## Why `mcp-code`?
 
-Giving an AI agent **raw MCP tools + a separate `run_python` sandbox** still pushes every database result, API page, and log file through the LLM context window first.
+Raw MCP tools — even paired with a separate `run_python` tool — push every SQL row, API page, and log file through the LLM context window. **`mcp-code`** lets sandboxed Python call MCP servers directly through a zero-secret host broker, so agents filter, join, and aggregate in code before returning a compact result.
 
-With **`mcp-code`**, your agent writes normal Python inside an isolated sandbox that **calls any connected MCP server directly through a zero-secret host broker** — paginating APIs, joining SQL tables, and parsing multi-megabyte streams in Python before returning a tiny verified summary to the model.
-
-### At-Scale Benchmark (`S1` Small → `S5` XXL: 17 MB / 115K-Row SQLite + 12-Page OAuth API + 2.30 MB JSONL)
-
-Evaluated with `langchain.agents.create_agent`, identical neutral system prompt, `PolicyGate.safe_default()`, and `meta/muse-ember-1.1:free` ([full methodology & compiled JSON](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) · [`examples/scale_benchmark/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/scale_benchmark)):
-
-| Scale Tier | Workload | Raw MCP + Separate Python (`mcp_plus_code`) | **`mcp-code`** (Python Calls MCP via Broker) | Savings |
-| :--- | :--- | :--- | :--- | ---: |
-| **S1 — Small** | ~1 KB, pure SQL control | PASS · 3t · **7,028 tok** · 36.7s | PASS · 3t · 11,049 tok · **31.2s** | +57.2% *(1 KB control)* |
-| **S2 — Medium** | 758 rows → p50/p95/p99, stddev, Pearson *r* | PASS · 9t · 116,459 tok · 46.6s | **PASS · 4t · 18,448 tok · 31.6s** | **-84.2% (6.3× fewer)** |
-| **S3 — Large** | 12-page OAuth API × 80K SQLite join | PASS · 9t · 1,274,999 tok · 107.4s | **PASS · 4t · 25,365 tok · 31.3s** | **-98.0% (50.3× fewer)** |
-| **S4 — XL** | 2.30 MB / 12K JSONL × 115K SQLite join | PASS\* · 10t · 9,105,436 tok · 122.4s | **PASS · 3t · 14,210 tok · 41.9s** | **-99.84% (640.8× fewer)** |
-| **S5 — XXL** | 3 MCPs + 6 guarded OAuth writes + safety | PASS · 8t · 34,789 tok · 31.6s | **PASS · 5t · 22,686 tok · 34.8s** | **-34.8% (1.5× fewer)** |
-| **TOTAL (`S1`–`S5`)** | **All 5 scale tiers** | `5/5*` · 39 turns · **`10,538,711` tok** · `344.6s` | **`5/5` · 19 turns · `91,758` tok · `170.8s`** | **-99.13% (114.9× fewer) · 2.02× faster** |
-
-- **98.6% context compression:** Across `S1`–`S5`, `mcp-code` processed **`2.62M` raw MCP characters** inside Python while sending only **`36.5K` characters** to the LLM (**100% first-try script success**).
-- **No sandbox bypasses:** On `S4`, Arm 2 only marked `PASS*` by escaping its local temp dir to read host files behind the MCP server's back while burning **9.11M tokens** (and failed outright in the 3-arm baseline). `mcp-code` solved `S4` cleanly in **2 scripts / 14,210 tokens** with zero credential or host-file exposure.
-- **Honest break-even:** Keep direct MCP for tiny single-call lookups (< 2 KB). Use `mcp-code` whenever agents paginate, filter logs/JSON, join multiple servers, compute statistics, or run guarded batch writes.
+| | Built for real-world agent scale (official `mcp>=2.3` SDK) |
+| :---: | :--- |
+| <img src="docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **Up to 99.8% fewer tokens & 2× faster** — `91.8K` vs. `10.5M` tokens across `S1`–`S5` (`114.9×` reduction, `98.6%` payload compression). |
+| <img src="docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Zero-secret host auth** — OAuth 2.1, Bearer headers, `httpx2.Auth`, and `stdio` credentials stay on the host; sandboxes never see secrets. |
+| <img src="docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Typed MCP 2.3 discovery** — Live `ToolResult[T]` return shapes, `CacheMiddleware`, `PolicyGate` budgets, and `Trace` audit logs. |
+| <img src="docs/assets/icons/plug.svg" width="20" height="20" alt="" /> | **Drop-in framework adapters** — Native integrations for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**. |
 
 ---
 
-## Overview & Key Features
+## <img src="docs/assets/icons/chart.svg" width="20" height="20" align="absmiddle" alt="" /> Benchmarks at Scale
 
-Built directly on the official [Model Context Protocol (MCP) Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp>=2.3`), `mcp-code` gives both **AI agents** and **Python developers** a clean, typed, composable interface over any local `stdio` or remote Streamable HTTP MCP server:
+Measured on `langchain.agents.create_agent` across **5 scaling tiers** (`S1` 1 KB → `S5` 17 MB / 115K-row SQLite + 12-page OAuth API + 2.30 MB JSONL) using identical prompts and `PolicyGate.safe_default()` ([full report](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) · [`examples/scale_benchmark/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/scale_benchmark)):
 
-- **Typed MCP 2.3 Live API Discovery (`ToolResult[T]`)** — Connected MCP servers are introspected at runtime and rendered as typed Python classes with parameter types, `Literal[...]` enums, `[read-only]` / `[DESTRUCTIVE]` tags, and unwrapped MCP 2.3 `outputSchema` return types (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`, nested field keys) — eliminating wasted exploration turns.
-- **Zero-Secret Host-Side Authentication** — Delegates real MCP auth (static Bearer headers, OAuth 2.1 `OAuthClientProvider` with PKCE & auto-refresh, dynamic `httpx2.Auth`, or host-isolated `stdio` env vars) to your trusted host's `mcp.Client`. Sandboxed scripts **never** see tokens or `mcp.json`.
-- **Host-Side Caching, Policies & Audit Logs** — Built-in `CacheMiddleware` deduplicates read-only calls across turns (auto-invalidating on writes), `PolicyGate` caps calls/writes and blocks destructive tools authoritatively, and `Trace` records every call including blocked `PolicyViolation` attempts.
-- **Standard Python Execution + Composable `ToolCaller`** — Agents write idiomatic Python (`collections.Counter`, `while cursor:`, `scratch_dir`, `ctx.return_result(...)`); developers can also chain `.retry()`, `.save_to_file()`, `.parallel()`, `.paginate()`, `.transform()`, and `.dry_run()`.
-- **Multi-Channel Context Control** — `AgentContext` and `ContextBudgetGuard` keep large payloads on disk as artifacts while returning compact summaries to the model.
-- **Native Agent Framework Integrations** — First-class adapters for **LangGraph / LangChain**, **LangChain DeepAgents**, **Google ADK**, and **CrewAI** with automatic API prompt deduplication.
+| Tier | Workload | Raw MCP + Separate Python | **`mcp-code`** (Python → Broker → MCP) | Token Savings |
+| :--- | :--- | ---: | ---: | ---: |
+| **S1** | ~1 KB pure SQL *(control)* | `7,028` tok · 3t · 36.7s | `11,049` tok · 3t · **31.2s** | +57% *(control)* |
+| **S2** | 758 rows → p95/p99, stddev, Pearson *r* | `116,459` tok · 9t · 46.6s | **`18,448` tok** · **4t** · **31.6s** | **-84.2% (6.3×)** |
+| **S3** | 12-page OAuth API × 80K SQLite join | `1,274,999` tok · 9t · 107.4s | **`25,365` tok** · **4t** · **31.3s** | **-98.0% (50.3×)** |
+| **S4** | 2.30 MB (12K JSONL) × 115K SQLite join | `9,105,436` tok\* · 10t · 122.4s | **`14,210` tok** · **3t** · **41.9s** | **-99.84% (640.8×)** |
+| **S5** | 3 MCPs + 6 guarded OAuth writes + safety | `34,789` tok · 8t · 31.6s | **`22,686` tok** · **5t** · 34.8s | **-34.8% (1.5×)** |
+| **Total** | **`S1`–`S5` (`5/5` PASS)** | **`10,538,711` tok** · 39t · `344.6s` | **`91,758` tok** · **19t** · **`170.8s`** | **-99.13% (114.9×) · 2.02× faster** |
+
+> **Break-even:** Direct MCP is slightly lighter for tiny single-call lookups (`S1`, < 2 KB). For pagination, stats, joins, logs, or batch mutations, `mcp-code` keeps context flat (~14K–25K tokens). *(On `S4`, Arm 2 only marked `PASS*` by escaping its local temp dir to read host files while burning 9.11M tokens; `mcp-code` solved it in 2 scripts / 14.2K tokens with stripped env.)*
 
 ---
 
 ## Installation
 
-### Requirements
+- **Core (`Python 3.10+`):** `pip install mcp-code` or `uv add mcp-code`
+- **Framework extras (`Python 3.11+`):**
 
-- **Core package:** Python `3.10+` (`mcp>=2.3`, `typing-extensions>=4.12`)
-- **Optional agent framework extras:** Python `3.11+`
-
-```bash
-pip install mcp-code
-# or with uv
-uv add mcp-code
-```
-
-### Optional Framework Extras
-
-| Framework | Install Command | What It Provides |
+| Framework | Install Command | Integration |
 | :--- | :--- | :--- |
-| **LangGraph & LangChain** | `pip install "mcp-code[langgraph]"` | `MCPCodeLangGraph` tools (`ToolMessage` artifacts or `Command` routing) & deduplicated prompts |
-| **LangChain DeepAgents** | `pip install "mcp-code[deepagents]"` | `MCPCodeDeepAgent` native `SandboxBackendProtocol` wrapper (`LocalShellBackend`, containers) + Windows path normalization |
-| **Google ADK** | `pip install "mcp-code[google-adk]"` | `MCPCodeADK` native `BaseCodeExecutor` & function tools with session state/artifact sync |
-| **CrewAI** | `pip install "mcp-code[crewai]"` | `MCPCodeCrewAI` `BaseTool` integration & pluggable sandbox support |
+| **LangGraph / LangChain** | `pip install "mcp-code[langgraph]"` | `MCPCodeLangGraph` (`ToolMessage` artifacts or `Command` routing) |
+| **LangChain DeepAgents** | `pip install "mcp-code[deepagents]"` | `MCPCodeDeepAgent` (`SandboxBackendProtocol` wrapper + `/mcp/API.py`) |
+| **Google ADK** | `pip install "mcp-code[google-adk]"` | `MCPCodeADK` (`BaseCodeExecutor` + session state/artifact sync) |
+| **CrewAI** | `pip install "mcp-code[crewai]"` | `MCPCodeCrewAI` (`BaseTool` + pluggable sandbox) |
 
 ---
 
-## Quickstart
+## <img src="docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Quickstart
 
-### 1. Configure Your MCP Servers (`mcp.json`)
+### 1. Configure MCP Servers (`mcp.json`)
 
-Supports standard `mcp.json` (remote Streamable HTTP + local `stdio`) with host-only `${VAR}` and `${VAR:-default}` expansion:
+Supports remote Streamable HTTP and local `stdio` servers with host-only `${VAR}` expansion:
 
 ```json
 {
@@ -108,9 +90,9 @@ Supports standard `mcp.json` (remote Streamable HTTP + local `stdio`) with host-
 }
 ```
 
-### 2. What Agent-Written Python Looks Like in `mcp-code`
+### 2. What Agent-Written Python Looks Like
 
-Real pattern generated by live agents on our scale benchmark — paginating an OAuth-protected MCP API, joining with an 80K-row SQLite MCP, and returning only the compact summary to the LLM:
+Real pattern generated by live agents on the scale benchmark — paginating an OAuth MCP API, joining with an 80K-row SQLite MCP, and returning only the summary to the LLM:
 
 ```python
 import json
@@ -186,9 +168,9 @@ with MCPRegistry.from_config("mcp.json", middlewares=[CacheMiddleware()]) as reg
 
 ---
 
-## Agent Framework Integrations
+## <img src="docs/assets/icons/plug.svg" width="20" height="20" align="absmiddle" alt="" /> Agent Framework Integrations
 
-Every adapter enables `PolicyGate.safe_default()`, `SubprocessSandbox()`, `CacheMiddleware` (`cache=True`), and **automatic API prompt deduplication** out of the box. Use `with` for short-lived scripts, or keep an adapter alive in a web server and call `.close()` on shutdown.
+Every adapter enables `PolicyGate.safe_default()`, `SubprocessSandbox()`, `CacheMiddleware` (`cache=True`), and **automatic API prompt deduplication** out of the box.
 
 ### LangGraph & LangChain
 
@@ -205,8 +187,6 @@ agent = create_agent(
 ```
 
 ### LangChain DeepAgents
-
-Wraps DeepAgents' native `SandboxBackendProtocol` (`LocalShellBackend`, Docker, Modal, E2B) so built-in `write_file` and `execute` gain live MCP access plus a virtual `/mcp/API.py` reference:
 
 ```python
 from deepagents import create_deep_agent
@@ -254,49 +234,53 @@ analyst = Agent(
 
 ---
 
-## Authentication & Zero-Secret Security
+## <img src="docs/assets/icons/shield.svg" width="20" height="20" align="absmiddle" alt="" /> Authentication & Zero-Secret Security
 
-How are auth tokens added to each MCP tool call under the hood? **`mcp-code` delegates all real MCP transport & token attachment to your trusted host's official `mcp>=2.3` SDK client — never inside the sandbox:**
+`mcp-code` delegates all real MCP transport and per-request auth to your host's official `mcp>=2.3` SDK client — **tokens never enter the sandbox**:
 
 ```mermaid
 flowchart LR
-    subgraph Host["Trusted Host Process (Your Application)"]
-        Reg["MCPRegistry\n(Official mcp.Client:\nOAuth 2.1 · Bearer Headers · httpx2.Auth · stdio env)"]
-        MW["PolicyGate · CacheMiddleware · Trace\n(Call/Write Caps · Read Cache · Audit Log)"]
-        Broker["MCPHostBroker\n(Loopback HTTP · Ephemeral Session Token)"]
-        Reg --- MW --- Broker
-    end
-
-    Broker <-->|"MCP_CODE_BRIDGE_URL\nMCP_CODE_BRIDGE_TOKEN\n(ZERO MCP secrets in sandbox)"| Sandbox
-
-    subgraph Sandbox["Isolated Sandbox (SubprocessSandbox / DockerSandbox)"]
-        Code["Agent Python Script\n(Stripped env — no API keys, no OAuth tokens)"]
-        Ctx["AgentContext & ContextBudgetGuard"]
+    subgraph Sandbox["Isolated Sandbox"]
+        direction TB
+        Code["Agent Python Script<br/>Stripped env, zero MCP secrets"]
+        Ctx["AgentContext &amp; Budget Guard<br/>Compact result to LLM"]
         Code --> Ctx
     end
 
-    Broker -->|"Official mcp.Client attaches\nAuthorization: Bearer / OAuth / stdio env"| MCPs["Any MCP Server\nOAuth APIs · SQLite · DeepWiki · GitHub"]
+    subgraph Host["Trusted Host Process"]
+        direction TB
+        Broker["MCPHostBroker<br/>Loopback HTTP Bridge"]
+        MW["PolicyGate, Cache &amp; Trace<br/>Budgets, Read Cache, Audit"]
+        Reg["MCPRegistry &amp; mcp.Client<br/>OAuth 2.1, Bearer, stdio env"]
+        Broker --> MW
+        MW --> Reg
+    end
+
+    MCPs["Any MCP Server<br/>OAuth APIs, SQLite, DeepWiki, GitHub"]
+
+    Code <-->|"Ephemeral session token only"| Broker
+    Reg -->|"Real OAuth, Bearer, or stdio auth"| MCPs
 ```
 
-- **Static Bearer / API Key (`mcp.json`):** `"headers": {"Authorization": "Bearer ${TOKEN}"}` expands on the host into `create_mcp_http_client(headers=...)` and attaches to every outgoing HTTP request.
-- **Full OAuth 2.1 + PKCE + Auto-Refresh:** Pass `mcp.client.auth.OAuthClientProvider` into `create_mcp_http_client(auth=oauth)` → `streamable_http_client(url, http_client=...)` → `MCPRegistry().add("payments", transport)`. The official `mcp` SDK injects fresh Bearer tokens on every request and handles `401` refreshes transparently.
+- **Static Bearer / API Key (`mcp.json`):** `"headers": {"Authorization": "Bearer ${TOKEN}"}` expands on the host into `create_mcp_http_client(headers=...)` and attaches to every outgoing request.
+- **Full OAuth 2.1 + PKCE + Auto-Refresh:** Pass `mcp.client.auth.OAuthClientProvider` into `create_mcp_http_client(auth=oauth)` → `streamable_http_client(url, http_client=...)` → `MCPRegistry().add("payments", transport)`.
 - **Custom Dynamic Per-Request Auth:** Subclass `httpx2.Auth` and pass `create_mcp_http_client(auth=DynamicBearerAuth(...))` to inject short-lived JWT/STS/Vault tokens per request.
-- **Local `stdio` Servers:** Pass credentials via `mcp.json` `"env"` or `StdioServerParameters(env=...)` — isolated strictly to the host-spawned MCP server process, never exposed to `SubprocessSandbox` (`DEFAULT_ENV_ALLOWLIST`) or `DockerSandbox`.
+- **Local `stdio` Servers:** Pass secrets via `mcp.json` `"env"` or `StdioServerParameters(env=...)` — isolated strictly to the host-spawned MCP child process.
 
-Read the full [**Authentication & Zero-Secret Security Guide**](https://vasudevainamaha.github.io/mcp-code/guides/authentication/) and runnable example [`08_authenticated_mcp_oauth.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py).
+Read the full [**Authentication & Zero-Secret Security Guide**](https://vasudevainamaha.github.io/mcp-code/guides/authentication/) and runnable [`08_authenticated_mcp_oauth.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py).
 
 ---
 
 ## Documentation
 
-Full guides, benchmarks, auth patterns, best practices, and extension tutorials are published at **[https://vasudevainamaha.github.io/mcp-code/](https://vasudevainamaha.github.io/mcp-code/)**:
+Full guides, benchmarks, auth patterns, and best practices at **[https://vasudevainamaha.github.io/mcp-code/](https://vasudevainamaha.github.io/mcp-code/)**:
 
 | Guide | What You'll Learn |
 | :--- | :--- |
 | [**Getting Started**](https://vasudevainamaha.github.io/mcp-code/getting-started/) | Installation, `mcp.json` setup, `connect()`, and lifecycle management |
-| [**Benchmarks & Scaling**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) | Full `S1`–`S5` scale curve, Arm 2 vs. Arm 3 metrics, verbatim agent scripts, and break-even analysis |
+| [**Benchmarks & Scaling**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) | Full `S1`–`S5` scale curve, Arm 2 vs. Arm 3 metrics, verbatim agent scripts, and break-even |
 | [**Authentication & Security**](https://vasudevainamaha.github.io/mcp-code/guides/authentication/) | Two-hop zero-secret bridge, OAuth 2.1 `OAuthClientProvider`, `httpx2.Auth`, `stdio` isolation, multi-tenancy |
-| [**Best Practices & Lessons Learned**](https://vasudevainamaha.github.io/mcp-code/guides/best-practices/) | Practical engineering guidance from live LLM benchmarks (`outputSchema`, caching, `scratch_dir`, policies) |
+| [**Best Practices & Lessons Learned**](https://vasudevainamaha.github.io/mcp-code/guides/best-practices/) | Practical engineering lessons from live LLM runs (`outputSchema`, caching, `scratch_dir`, policies) |
 | [**ToolCaller, Connector & Middleware**](https://vasudevainamaha.github.io/mcp-code/guides/tool-caller/) | Fluent pipelines, `ToolResult[T]`, `CacheMiddleware`, retries, file sinks, batching, pagination |
 | [**Host Broker, Sandboxes & Context**](https://vasudevainamaha.github.io/mcp-code/guides/context-and-sandboxes/) | `MCPHostBroker`, `SubprocessSandbox`, `DockerSandbox`, `AgentContext`, `ContextBudgetGuard` |
 | [**Agent SDK Integrations**](https://vasudevainamaha.github.io/mcp-code/guides/sdk-integrations/) | Deep-dive setup for LangGraph, DeepAgents, Google ADK, CrewAI, and custom loops |
@@ -318,26 +302,13 @@ Runnable scripts live in [`examples/`](https://github.com/VasuDevAiNamaha/mcp-co
 | [`05_crewai_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/05_crewai_agent.py) | CrewAI `Agent` integration |
 | [`06_live_deepwiki_and_stdio.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/06_live_deepwiki_and_stdio.py) | Live cross-server orchestration with public DeepWiki HTTP MCP and a local stdio MCP server |
 | [`07_real_llm_openrouter.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/07_real_llm_openrouter.py) | End-to-end live LLM agent using OpenRouter + DeepWiki + local stdio MCP |
-| [`08_authenticated_mcp_oauth.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py) | Zero-secret host-side auth proof (OAuth stdio + Bearer HTTP + `OAuthClientProvider` / `httpx2.Auth` wiring) |
-| [`scale_benchmark/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/scale_benchmark) | Reproducible `S1`–`S5` at-scale benchmark suite (17 MB SQLite + OAuth Payments API + 2.30 MB JSONL) + compiled results |
+| [`08_authenticated_mcp_oauth.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py) | Zero-secret host-side auth proof (OAuth stdio + `CacheMiddleware` hit telemetry) |
+| [`scale_benchmark/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/scale_benchmark) | Reproducible `S1`–`S5` at-scale benchmark suite (17 MB SQLite + OAuth API + 2.30 MB JSONL) + compiled JSON |
 
 ---
 
-## Contributing & Development
+## Contributing, Security & License
 
-Contributions are welcome! See [CONTRIBUTING.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CONTRIBUTING.md).
-
-```bash
-git clone https://github.com/VasuDevAiNamaha/mcp-code.git
-cd mcp-code
-uv sync --all-groups
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run pytest
-uv run --group docs mkdocs serve   # Preview documentation site locally
-```
-
-## Security & License
-
-- Security vulnerabilities: see [SECURITY.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/SECURITY.md).
-- Released under the [MIT License](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE).
+- **Contribute:** see [CONTRIBUTING.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CONTRIBUTING.md) (`uv sync --all-groups && uv run ruff check . && uv run mypy && uv run pytest`).
+- **Security:** report vulnerabilities via [SECURITY.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/SECURITY.md).
+- **License:** [MIT](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE).

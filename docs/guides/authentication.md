@@ -15,20 +15,19 @@ One of the most important questions when running code-writing AI agents against 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Agent as Sandboxed Python Script<br/>(SubprocessSandbox / DockerSandbox)
-    participant Broker as MCPHostBroker<br/>(Trusted Host Process)
-    participant SDK as Official mcp.Client<br/>(Host-Owned Session)
-    participant Server as Remote / Local MCP Server
+    participant Agent as Sandboxed Python Script
+    participant Broker as MCPHostBroker (Host)
+    participant SDK as Official mcp.Client (Host)
+    participant Server as MCP Server
 
-    Note over Agent: Env contains ONLY:<br/>MCP_CODE_BRIDGE_URL (127.0.0.1)<br/>MCP_CODE_BRIDGE_TOKEN (ephemeral random)<br/>NO OAuth tokens, NO API keys, NO mcp.json
-
-    Agent->>Broker: POST /v1/servers/payments/call<br/>Authorization: Bearer <ephemeral-bridge-token>
-    Broker->>Broker: 1. Constant-time token check (hmac.compare_digest)<br/>2. PolicyGate (call/write budget, block destructive)<br/>3. CacheMiddleware (read-only hit check)<br/>4. Trace audit log
-    Broker->>SDK: client.call_tool("listDisputes", {...})
-    Note over SDK: Official mcp>=2.3 SDK attaches real auth<br/>on EVERY request (Bearer header, OAuth 2.1<br/>OAuthClientProvider, httpx2.Auth, or stdio env)
-    SDK->>Server: JSON-RPC POST / stdio<br/>Authorization: Bearer <REAL_OAUTH_TOKEN>
+    Note over Agent: Stripped env: MCP_CODE_BRIDGE_URL + ephemeral token only
+    Agent->>Broker: POST /v1/servers/payments/call (Bearer ephemeral_token)
+    Broker->>Broker: Constant-time token check, PolicyGate, CacheMiddleware, Trace
+    Broker->>SDK: client.call_tool("listDisputes", args)
+    Note over SDK: Official mcp 2.3 SDK attaches real auth per request
+    SDK->>Server: JSON-RPC POST or stdio (Authorization Bearer REAL_OAUTH_TOKEN)
     Server-->>SDK: CallToolResult
-    SDK-->>Broker: ToolResult[T]
+    SDK-->>Broker: ToolResult
     Broker-->>Agent: JSON ToolResult (no auth headers)
 ```
 

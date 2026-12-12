@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 92" width="420" height="92" role="img" aria-label="mcp-code">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="textGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded Emblem -->
+  <rect x="8" y="10" width="72" height="72" rx="18" fill="url(#bgGrad)"/>
+  <!-- Left Code Bracket -->
+  <path d="M33 30 L21 46 L33 62" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right Code Bracket -->
+  <path d="M55 30 L67 46 L55 62" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- MCP Bridge Nodes & Link -->
+  <line x1="44" y1="33" x2="44" y2="59" stroke="#CCFBF1" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="44" cy="31" r="4.5" fill="#FFFFFF"/>
+  <circle cx="44" cy="46" r="3.5" fill="#99F6E4"/>
+  <circle cx="44" cy="61" r="4.5" fill="#FFFFFF"/>
+  <!-- Wordmark -->
+  <text x="98" y="54" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="42" font-weight="800" letter-spacing="-1" fill="url(#textGrad)">mcp-code</text>
+  <text x="100" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="600" letter-spacing="0.4" fill="#64748B">PYTHON CODE EXECUTION FOR ANY MCP SERVER</text>
+</svg>
