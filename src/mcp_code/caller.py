@@ -3,33 +3,24 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
+import copy
+from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
+
+from typing_extensions import Self
 
 from mcp_code._loop import LoopThread
+from mcp_code._pipeline import ErrorPolicy, FileFormat, PipelineMixin
 from mcp_code.backend.base import MCPBackend
 from mcp_code.errors import ToolCallError
-from mcp_code.middleware import (
-    DryRun,
-    FileSink,
-    Middleware,
-    PolicyGate,
-    Retry,
-    Trace,
-    Transform,
-    build_chain,
-)
+from mcp_code.middleware import Middleware, build_chain
 from mcp_code.types import CallRequest, ToolResult, ToolSpec
 
 if TYPE_CHECKING:
     from mcp_code.connector import Connector
 
-__all__ = ["CallItem", "ToolCaller"]
-
-ErrorPolicy = Literal["raise", "collect"]
-FileFormat = Literal["json", "jsonl", "text"]
+__all__ = ["CallItem", "CallLike", "ErrorPolicy", "FileFormat", "ToolCaller"]
 
 
 @dataclass(frozen=True)
@@ -73,15 +64,14 @@ def _extract_path(data: Any, dotted_path: str) -> Any:
     return cur
 
 
-class ToolCaller:
-    """Composable, immutable-style caller for one MCP backend or :class:`Connector`.
+class ToolCaller(PipelineMixin):
+    """Composable, subclass-friendly caller for one MCP backend or :class:`Connector`.
 
-    Supports both direct calls and lazy/parallel iteration over queued calls::
+    Supports direct calls, fluent middleware chains, lazy/parallel batch iteration,
+    and cursor pagination::
 
-        # Fluent single call + file sink
         res = ToolCaller(atlassian).save_to_file("out.json")("jira_search", {"jql": "sprint = 14"})
 
-        # Iterable batch (sync or async)
         batch = ToolCaller(atlassian, [
             ("jira_get_issue", {"issueKey": "ENG-1"}),
             ("jira_get_issue", {"issueKey": "ENG-2"}),
@@ -126,69 +116,32 @@ class ToolCaller:
         middlewares: tuple[Middleware, ...] | None = None,
         max_concurrency: int | None = None,
         on_error: ErrorPolicy | None = None,
-    ) -> ToolCaller:
-        obj = object.__new__(ToolCaller)
-        obj._backend = self._backend
-        obj._loop = self._loop
-        obj._connector = self._connector
-        obj._calls = self._calls if calls is None else calls
-        obj._middlewares = self._middlewares if middlewares is None else middlewares
-        obj._max_concurrency = (
-            self._max_concurrency if max_concurrency is None else max(1, max_concurrency)
-        )
-        obj._on_error = self._on_error if on_error is None else on_error
+    ) -> Self:
+        obj = copy.copy(self)
+        if calls is not None:
+            obj._calls = calls
+        if middlewares is not None:
+            obj._middlewares = middlewares
+        if max_concurrency is not None:
+            obj._max_concurrency = max(1, max_concurrency)
+        if on_error is not None:
+            obj._on_error = on_error
         return obj
 
-    # ------------------------------------------------------------------ fluent modifiers
-    def use(self, *middlewares: Middleware) -> ToolCaller:
-        """Return a new caller with additional middleware appended."""
-        return self._clone(middlewares=(*self._middlewares, *middlewares))
-
-    def save_to_file(
+    def _with_pipeline(
         self,
-        path: str | Path,
         *,
-        format: FileFormat = "json",
-        append: bool = False,
-    ) -> ToolCaller:
-        """Write successful tool results to ``path`` (sets ``result.meta['path']``)."""
-        return self.use(FileSink(path=path, format=format, append=append))
+        middlewares: tuple[Middleware, ...] | None = None,
+        on_error: ErrorPolicy | None = None,
+    ) -> Self:
+        return self._clone(middlewares=middlewares, on_error=on_error)
 
-    def retry(
-        self,
-        attempts: int = 3,
-        *,
-        backoff: float = 0.5,
-        max_backoff: float = 10.0,
-    ) -> ToolCaller:
-        """Retry failed calls with exponential backoff."""
-        return self.use(Retry(attempts=attempts, backoff=backoff, max_backoff=max_backoff))
-
-    def transform(self, fn: Callable[[Any], Any]) -> ToolCaller:
-        """Post-process ``result.data`` for every successful call."""
-        return self.use(Transform(fn=fn))
-
-    def dry_run(self, *, mutating_only: bool = True) -> ToolCaller:
-        """Preview calls without executing them (by default, read-only tools still run)."""
-        return self.use(DryRun(mutating_only=mutating_only))
-
-    def with_policy(self, gate: PolicyGate) -> ToolCaller:
-        """Attach a :class:`~mcp_code.middleware.PolicyGate`."""
-        return self.use(gate)
-
-    def with_trace(self, trace: Trace) -> ToolCaller:
-        """Record every call into ``trace.records``."""
-        return self.use(trace)
-
-    def parallel(self, max_concurrency: int = 5) -> ToolCaller:
+    # ------------------------------------------------------------------ batch modifiers
+    def parallel(self, max_concurrency: int = 5) -> Self:
         """Execute queued batch calls concurrently (up to ``max_concurrency``)."""
         return self._clone(max_concurrency=max_concurrency)
 
-    def on_error(self, policy: ErrorPolicy) -> ToolCaller:
-        """Choose whether failed calls ``'raise'`` :class:`ToolCallError` or ``'collect'``."""
-        return self._clone(on_error=policy)
-
-    def queue(self, calls: Iterable[CallLike]) -> ToolCaller:
+    def queue(self, calls: Iterable[CallLike]) -> Self:
         """Return a new caller with ``calls`` queued for iteration."""
         return self._clone(calls=tuple(_normalize_call(c) for c in calls))
 
@@ -287,9 +240,7 @@ class ToolCaller:
         base_args = dict(arguments or {})
         cursor: Any = None
         for _ in range(max_pages):
-            call_args = dict(base_args)
-            if cursor is not None:
-                call_args[cursor_param] = cursor
+            call_args = {**base_args, cursor_param: cursor} if cursor is not None else base_args
             result = self.call(tool, call_args)
             yield result
             if not result.ok:
@@ -311,9 +262,7 @@ class ToolCaller:
         base_args = dict(arguments or {})
         cursor: Any = None
         for _ in range(max_pages):
-            call_args = dict(base_args)
-            if cursor is not None:
-                call_args[cursor_param] = cursor
+            call_args = {**base_args, cursor_param: cursor} if cursor is not None else base_args
             result = await self.acall(tool, call_args)
             yield result
             if not result.ok:

@@ -1,0 +1,145 @@
+"""Shared extensible base class for all agent-SDK integrations."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from types import TracebackType
+from typing import Any
+
+from typing_extensions import Self
+
+from mcp_code.envelope import ContextBudgetGuard, ExecutionEnvelope
+from mcp_code.middleware import Middleware, PolicyGate
+from mcp_code.registry import MCPRegistry
+from mcp_code.render import PythonClassRenderer
+from mcp_code.runner import ScriptRunner
+from mcp_code.sandbox import Sandbox, SubprocessSandbox
+from mcp_code.types import ToolCallRecord
+
+__all__ = ["BaseSDKIntegration"]
+
+
+class BaseSDKIntegration:
+    """DRY base class owning broker, sandbox, policy, trace, and prompt rendering.
+
+    Subclass this to integrate ``mcp-code`` with **any** agent SDK (PydanticAI,
+    OpenAI Agents SDK, AutoGen, LlamaIndex, or an in-house loop) in ~15 lines::
+
+        class MCPCodePydanticAI(BaseSDKIntegration):
+            def tools(self): ...
+
+    Supports 1-line setup with sensible defaults::
+
+        with MCPCodeLangGraph.from_config("mcp.json") as mcp_lg:
+            ...
+    """
+
+    def __init__(
+        self,
+        registry: MCPRegistry,
+        *,
+        sandbox: Sandbox | None = None,
+        scratch_dir: str | Path | None = None,
+        policy: PolicyGate | None = None,
+        guard: ContextBudgetGuard | None = None,
+        renderer: PythonClassRenderer | None = None,
+        extra_middlewares: Sequence[Middleware] = (),
+        max_context_chars: int = 16_000,
+        timeout_seconds: float = 30.0,
+        owns_registry: bool = False,
+    ) -> None:
+        self.registry = registry
+        self._owns_registry = owns_registry
+        self.runner = ScriptRunner(
+            registry,
+            sandbox=sandbox if sandbox is not None else self.default_sandbox(),
+            scratch_dir=scratch_dir,
+            policy=policy if policy is not None else self.default_policy(),
+            guard=guard,
+            renderer=renderer,
+            extra_middlewares=extra_middlewares,
+            max_context_chars=max_context_chars,
+            timeout_seconds=timeout_seconds,
+        )
+
+    @classmethod
+    def default_sandbox(cls) -> Sandbox:
+        """Default sandbox for SDK integrations. Override in subclasses to change."""
+        return SubprocessSandbox()
+
+    @classmethod
+    def default_policy(cls) -> PolicyGate:
+        """Default safety policy (bounded calls/writes, destructive blocked)."""
+        return PolicyGate.safe_default()
+
+    @classmethod
+    def from_config(
+        cls,
+        source: str | os.PathLike[str] | Mapping[str, Any],
+        *,
+        sandbox: Sandbox | None = None,
+        scratch_dir: str | Path | None = None,
+        policy: PolicyGate | None = None,
+        max_context_chars: int = 16_000,
+        timeout_seconds: float = 30.0,
+    ) -> Self:
+        """1-line factory: loads ``mcp.json`` and owns both registry and broker lifecycle."""
+        registry = MCPRegistry.from_config(source)
+        return cls(
+            registry,
+            sandbox=sandbox,
+            scratch_dir=scratch_dir,
+            policy=policy,
+            max_context_chars=max_context_chars,
+            timeout_seconds=timeout_seconds,
+            owns_registry=True,
+        )
+
+    # ------------------------------------------------------------------ lifecycle
+    def start(self) -> Self:
+        self.runner.start()
+        return self
+
+    def close(self) -> None:
+        try:
+            self.runner.close()
+        finally:
+            if self._owns_registry:
+                self.registry.close()
+
+    def __enter__(self) -> Self:
+        return self.start()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    # ------------------------------------------------------------------ shared helpers
+    @property
+    def trace(self) -> list[ToolCallRecord]:
+        """Authoritative host-side audit trail of every MCP call made by the agent."""
+        return list(self.runner.broker.trace.records)
+
+    def broker_env(self, *, host_override: str | None = None) -> dict[str, str]:
+        """Return zero-secret bridge env vars for external sandboxes."""
+        return self.runner.broker.sandbox_env(host_override=host_override)
+
+    def render_api(self, *, connectors: Sequence[str] | None = None) -> str:
+        """Render connected MCP servers as live Python class definitions."""
+        return self.runner.render_api(connectors=connectors)
+
+    def run(self, code: str) -> ExecutionEnvelope:
+        """Execute a Python snippet directly through this integration's runner."""
+        return self.runner.run(code)
+
+    def build_prompt(self, base: str, header: str) -> str:
+        """Helper for subclasses to compose base instructions with live Python classes."""
+        api = self.render_api()
+        block = f"{header.rstrip()}\n\n```python\n{api}\n```"
+        return f"{base.rstrip()}\n\n{block}" if base.strip() else block

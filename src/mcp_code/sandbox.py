@@ -1,7 +1,8 @@
 """Pluggable ``Sandbox`` execution layer bridged to :class:`~mcp_code.broker.MCPHostBroker`.
 
-Every sandbox executes normal Python code and talks back to the host's
+Every sandbox runs normal Python code and talks back to the host's
 ``MCPRegistry`` strictly through ``MCP_CODE_BRIDGE_URL`` + ``MCP_CODE_BRIDGE_TOKEN``.
+Subclass :class:`BaseSandbox` to add custom runtimes (e.g. E2B, Modal, Firecracker).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import os
 import subprocess
 import sys
 import traceback
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +25,7 @@ from mcp_code.context import ENV_RESULT_FILE, AgentContext
 from mcp_code.middleware import Middleware
 
 __all__ = [
+    "BaseSandbox",
     "DockerSandbox",
     "InProcessSandbox",
     "Sandbox",
@@ -44,7 +47,7 @@ class SandboxResult:
 
 @runtime_checkable
 class Sandbox(Protocol):
-    """Anything that executes a Python script with bridge env vars and a scratch dir."""
+    """Minimal protocol for executing a Python script bridged to a host broker."""
 
     def execute(
         self,
@@ -59,26 +62,49 @@ class Sandbox(Protocol):
     ) -> SandboxResult: ...
 
 
-def _build_prelude(prebind_connectors: Sequence[str], scratch_dir: Path) -> str:
-    """Optional prelude that binds ``ctx``, ``ToolCaller``, ``scratch_dir``, and connectors."""
-    lines = [
-        "from pathlib import Path as _MCPPath",
-        "from mcp_code import AgentContext, ToolCaller, connect",
-        "ctx = AgentContext.current()",
-        f"scratch_dir = _MCPPath({str(scratch_dir)!r})",
-    ]
-    for name in prebind_connectors:
-        if name.isidentifier():
-            lines.append(f"{name} = connect({name!r})")
-    return "\n".join(lines) + "\n\n"
+def _decode_stream(data: str | bytes | None) -> str:
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return data or ""
 
 
-class SubprocessSandbox:
-    """Runs Python in a real separate OS subprocess bridged to :class:`MCPHostBroker`.
+class BaseSandbox(ABC):
+    """Extensible base class for custom sandboxes (subprocess, Docker, E2B, Modal, etc.)."""
 
-    Normal Python interpreter — zero syntax restrictions, full stdlib & installed
-    packages, wall-clock timeout, and zero MCP secrets in the child environment.
-    """
+    def build_prelude(self, prebind_connectors: Sequence[str], scratch_dir: Path) -> str:
+        """Build the Python prelude injected before agent code. Override to customize."""
+        lines = [
+            "from pathlib import Path as _MCPPath",
+            "from mcp_code import AgentContext, ToolCaller, connect",
+            "ctx = AgentContext.current()",
+            f"scratch_dir = _MCPPath({str(scratch_dir)!r})",
+        ]
+        for name in prebind_connectors:
+            if name.isidentifier():
+                lines.append(f"{name} = connect({name!r})")
+        return "\n".join(lines) + "\n\n"
+
+    def prepare_code(self, code: str, prebind_connectors: Sequence[str], scratch_dir: Path) -> str:
+        if not prebind_connectors:
+            return code
+        return self.build_prelude(prebind_connectors, scratch_dir) + code
+
+    @abstractmethod
+    def execute(
+        self,
+        code: str,
+        *,
+        broker: MCPHostBroker,
+        scratch_dir: Path,
+        result_file: Path,
+        prebind_connectors: Sequence[str] = (),
+        timeout_seconds: float = 30.0,
+        extra_env: Mapping[str, str] | None = None,
+    ) -> SandboxResult: ...
+
+
+class SubprocessSandbox(BaseSandbox):
+    """Runs Python in a separate OS subprocess bridged to :class:`MCPHostBroker`."""
 
     def __init__(self, *, python_executable: str | None = None) -> None:
         self.python_executable = python_executable or sys.executable
@@ -97,10 +123,10 @@ class SubprocessSandbox:
         scratch_dir.mkdir(parents=True, exist_ok=True)
         result_file.parent.mkdir(parents=True, exist_ok=True)
         script_path = result_file.with_suffix(".py")
-        full_code = (
-            _build_prelude(prebind_connectors, scratch_dir) + code if prebind_connectors else code
+        script_path.write_text(
+            self.prepare_code(code, prebind_connectors, scratch_dir),
+            encoding="utf-8",
         )
-        script_path.write_text(full_code, encoding="utf-8")
 
         env = {
             **os.environ,
@@ -126,27 +152,17 @@ class SubprocessSandbox:
                 exit_code=proc.returncode,
             )
         except subprocess.TimeoutExpired as exc:
-            out = (
-                exc.stdout.decode("utf-8", errors="replace")
-                if isinstance(exc.stdout, bytes)
-                else (exc.stdout or "")
-            )
             return SandboxResult(
                 ok=False,
-                stdout=out,
+                stdout=_decode_stream(exc.stdout),
                 stderr=f"TimeoutError: script exceeded {timeout_seconds}s limit",
                 exit_code=-1,
                 timed_out=True,
             )
 
 
-class DockerSandbox:
-    """Runs Python inside an isolated Docker container bridged to :class:`MCPHostBroker`.
-
-    Mounts ``scratch_dir`` at ``/scratch`` and reaches the host broker via
-    ``host.docker.internal`` (Linux adds ``--add-host=host.docker.internal:host-gateway``).
-    Ensure ``MCPHostBroker`` binds to ``0.0.0.0`` when using Docker on Linux.
-    """
+class DockerSandbox(BaseSandbox):
+    """Runs Python inside an isolated Docker container bridged to :class:`MCPHostBroker`."""
 
     def __init__(
         self,
@@ -180,13 +196,10 @@ class DockerSandbox:
         container_result = Path("/scratch") / rel_result
         container_script = container_result.with_suffix(".py")
         host_script = result_file.with_suffix(".py")
-
-        full_code = (
-            _build_prelude(prebind_connectors, Path("/scratch")) + code
-            if prebind_connectors
-            else code
+        host_script.write_text(
+            self.prepare_code(code, prebind_connectors, Path("/scratch")),
+            encoding="utf-8",
         )
-        host_script.write_text(full_code, encoding="utf-8")
 
         env = {
             **broker.sandbox_env(host_override=self.host_gateway),
@@ -229,21 +242,16 @@ class DockerSandbox:
                 exit_code=proc.returncode,
             )
         except subprocess.TimeoutExpired as exc:
-            out = (
-                exc.stdout.decode("utf-8", errors="replace")
-                if isinstance(exc.stdout, bytes)
-                else (exc.stdout or "")
-            )
             return SandboxResult(
                 ok=False,
-                stdout=out,
+                stdout=_decode_stream(exc.stdout),
                 stderr=f"TimeoutError: container exceeded {timeout_seconds}s limit",
                 exit_code=-1,
                 timed_out=True,
             )
 
 
-class InProcessSandbox:
+class InProcessSandbox(BaseSandbox):
     """Fast in-process sandbox for trusted local scripts and unit tests."""
 
     def execute(

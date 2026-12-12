@@ -13,7 +13,7 @@ from mcp_code.errors import ToolCallError
 if TYPE_CHECKING:
     from mcp_types import CallToolResult, Tool
 
-__all__ = ["CallRequest", "ToolCallRecord", "ToolResult", "ToolSpec", "to_camel", "to_snake"]
+__all__ = ["CallRequest", "ToolCallRecord", "ToolResult", "ToolSpec", "to_snake"]
 
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _NON_IDENT = re.compile(r"[^0-9a-zA-Z]+")
@@ -30,12 +30,6 @@ def to_snake(name: str) -> str:
     if name and name[0].isdigit():
         name = f"_{name}"
     return name
-
-
-def to_camel(name: str) -> str:
-    """``snake_case`` -> ``camelCase``."""
-    head, *rest = to_snake(name).split("_")
-    return head + "".join(part.title() for part in rest)
 
 
 @dataclass(frozen=True)

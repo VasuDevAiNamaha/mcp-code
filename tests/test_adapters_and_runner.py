@@ -7,8 +7,8 @@ from typing import Annotated, Any, TypedDict
 
 import pytest
 
-from mcp_code import MCPRegistry, PolicyGate, ScriptRunner, render_registry_api
-from mcp_code.adapters import create_adk_tools, create_deepagents_tools, create_langgraph_tools
+from mcp_code import MCPRegistry, PolicyGate, ScriptRunner, SubprocessSandbox, render_registry_api
+from mcp_code.adapters import MCPCodeDeepAgent, create_adk_tools, create_langgraph_tools
 
 
 def test_script_runner_inproc_and_eviction(registry: MCPRegistry, tmp_path: Path) -> None:
@@ -52,19 +52,21 @@ ctx.return_result({"count": len(res.unwrap()["issues"]), "saved_to": str(out)})
 
 
 def test_script_runner_subprocess_side_channel(registry: MCPRegistry, tmp_path: Path) -> None:
-    runner = ScriptRunner(registry, scratch_dir=tmp_path / "scratch")
-    code = """
-from mcp_code import AgentContext
-ctx = AgentContext.current()
+    with ScriptRunner(
+        registry,
+        sandbox=SubprocessSandbox(),
+        scratch_dir=tmp_path / "scratch",
+    ) as runner:
+        code = """
 ctx.set_state("from_subproc", True)
 ctx.return_result({"hello": "subprocess"})
 print("subproc log")
 """
-    env = runner.run_subprocess(code, timeout_seconds=15)
-    assert env.ok
-    assert env.llm_content == {"hello": "subprocess"}
-    assert env.state_updates == {"from_subproc": True}
-    assert "subproc log" in env.stdout
+        env = runner.run(code, timeout_seconds=15)
+        assert env.ok, env.stderr
+        assert env.llm_content == {"hello": "subprocess"}
+        assert env.state_updates == {"from_subproc": True}
+        assert "subproc log" in env.stdout
 
 
 def test_live_langgraph_state_graph_content_and_artifact(
@@ -262,21 +264,21 @@ ctx.return_result({"ticket": "ENG-1"})
 
 def test_deepagents_adapter(registry: MCPRegistry, tmp_path: Path) -> None:
     pytest.importorskip("langchain_core")
-    runner = ScriptRunner(registry, scratch_dir=tmp_path / "scratch")
-    tools = create_deepagents_tools(runner)
-    assert [t.name for t in tools] == [
-        "list_mcp_connectors",
-        "inspect_mcp_connector",
-        "run_mcp_code",
-    ]
+    with MCPCodeDeepAgent(registry, scratch_dir=tmp_path / "scratch") as mcp_da:
+        tools = mcp_da.tools(inline_api=False)
+        assert [t.name for t in tools] == [
+            "list_mcp_connectors",
+            "inspect_mcp_connector",
+            "run_mcp_code",
+        ]
 
-    # inline_api=True embeds live Python classes directly into one run_mcp_code tool
-    inline_tools = create_deepagents_tools(runner, inline_api=True)
-    assert len(inline_tools) == 1
-    assert "class Atlassian:" in inline_tools[0].description
-    assert "def get_jira_ticket" in inline_tools[0].description
+        # inline_api=True embeds live Python classes directly into one run_mcp_code tool
+        inline_tools = mcp_da.tools(inline_api=True)
+        assert len(inline_tools) == 1
+        assert "class Atlassian:" in inline_tools[0].description
+        assert "def get_jira_ticket" in inline_tools[0].description
 
-    # ADK inline_api=True embeds live Python classes into __doc__
-    adk_inline = create_adk_tools(runner, inline_api=True)
-    assert len(adk_inline) == 1
-    assert "class Atlassian:" in (adk_inline[0].__doc__ or "")
+        # ADK inline_api=True embeds live Python classes into __doc__
+        adk_inline = create_adk_tools(mcp_da.runner, inline_api=True)
+        assert len(adk_inline) == 1
+        assert "class Atlassian:" in (adk_inline[0].__doc__ or "")

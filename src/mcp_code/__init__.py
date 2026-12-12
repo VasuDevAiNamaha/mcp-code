@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from mcp_code.backend import BridgeBackend, ClientBackend, MCPBackend, expand_env, load_config
+from mcp_code.backend import (
+    BaseBackend,
+    BridgeBackend,
+    ClientBackend,
+    MCPBackend,
+    expand_env,
+    load_config,
+)
 from mcp_code.broker import MCPHostBroker
 from mcp_code.caller import CallItem, ToolCaller
-from mcp_code.connector import Connector
+from mcp_code.connector import BoundTool, Connector
 from mcp_code.context import AgentContext
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
 from mcp_code.errors import (
@@ -18,11 +25,21 @@ from mcp_code.errors import (
     ToolCallError,
     UnknownToolError,
 )
-from mcp_code.middleware import DryRun, FileSink, Middleware, PolicyGate, Retry, Trace, Transform
+from mcp_code.middleware import (
+    BaseMiddleware,
+    DryRun,
+    FileSink,
+    Middleware,
+    PolicyGate,
+    Retry,
+    Trace,
+    Transform,
+)
 from mcp_code.registry import MCPRegistry, connect
-from mcp_code.render import render_connector_class, render_registry_api
+from mcp_code.render import PythonClassRenderer, render_connector_class, render_registry_api
 from mcp_code.runner import ScriptRunner
 from mcp_code.sandbox import (
+    BaseSandbox,
     DockerSandbox,
     InProcessSandbox,
     Sandbox,
@@ -42,14 +59,17 @@ __all__ = [
     "MCPRegistry",
     "connect",
     "Connector",
+    "BoundTool",
     "ToolCaller",
     "CallItem",
     # Backends, Broker & Sandboxes
     "MCPBackend",
+    "BaseBackend",
     "ClientBackend",
     "BridgeBackend",
     "MCPHostBroker",
     "Sandbox",
+    "BaseSandbox",
     "SandboxResult",
     "SubprocessSandbox",
     "DockerSandbox",
@@ -58,6 +78,7 @@ __all__ = [
     "expand_env",
     # Middleware
     "Middleware",
+    "BaseMiddleware",
     "FileSink",
     "Retry",
     "Transform",
@@ -67,6 +88,7 @@ __all__ = [
     # Agent Context, Runner, Live Class Renderer & Envelope
     "ScriptRunner",
     "AgentContext",
+    "PythonClassRenderer",
     "render_connector_class",
     "render_registry_api",
     "ExecutionEnvelope",

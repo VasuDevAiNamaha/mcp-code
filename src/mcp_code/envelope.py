@@ -121,6 +121,18 @@ class ContextBudgetGuard:
         self.max_chars = max_chars
         self.preview_chars = preview_chars
 
+    def should_evict(self, text: str) -> bool:
+        """Return True when ``text`` exceeds the context budget. Override for token counting."""
+        return len(text) > self.max_chars
+
+    def format_preview(self, text: str) -> str:
+        """Build a bounded head/tail preview for an evicted payload. Override to customize."""
+        if len(text) <= self.preview_chars:
+            return text
+        half = self.preview_chars // 2
+        omitted = len(text) - self.preview_chars
+        return f"{text[:half]}\n... [{omitted} chars omitted] ...\n{text[-half:]}"
+
     def apply(self, envelope: ExecutionEnvelope, *, run_id: str | None = None) -> ExecutionEnvelope:
         rid = run_id or uuid.uuid4().hex[:10]
         artifacts = list(envelope.artifacts)
@@ -133,11 +145,11 @@ class ContextBudgetGuard:
                 if isinstance(llm_content, str)
                 else json.dumps(llm_content, default=str, ensure_ascii=False, indent=2)
             )
-            if len(serialized) > self.max_chars:
+            if self.should_evict(serialized):
                 ext = "txt" if isinstance(llm_content, str) else "json"
                 mime = "text/plain" if isinstance(llm_content, str) else "application/json"
                 out_path = self._evict(f"{rid}_result.{ext}", serialized)
-                preview = self._preview(serialized)
+                preview = self.format_preview(serialized)
                 artifacts.append(
                     ArtifactRef(
                         name=f"evicted_result_{rid}",
@@ -158,9 +170,9 @@ class ContextBudgetGuard:
                     "preview": preview,
                 }
 
-        if len(stdout) > self.max_chars:
+        if self.should_evict(stdout):
             out_path = self._evict(f"{rid}_stdout.log", stdout)
-            preview = self._preview(stdout)
+            preview = self.format_preview(stdout)
             artifacts.append(
                 ArtifactRef(
                     name=f"evicted_stdout_{rid}",
@@ -189,10 +201,3 @@ class ContextBudgetGuard:
         path = self.scratch_dir / filename
         path.write_text(text, encoding="utf-8")
         return path
-
-    def _preview(self, text: str) -> str:
-        if len(text) <= self.preview_chars:
-            return text
-        half = self.preview_chars // 2
-        omitted = len(text) - self.preview_chars
-        return f"{text[:half]}\n... [{omitted} chars omitted] ...\n{text[-half:]}"

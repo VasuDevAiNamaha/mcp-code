@@ -83,8 +83,6 @@ class MCPHostBroker:
         self.token = token or secrets.token_urlsafe(32)
         self._server: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
-        self._context_events: list[dict[str, Any]] = []
-        self._events_lock = threading.Lock()
 
     @property
     def url(self) -> str:
@@ -109,13 +107,6 @@ class MCPHostBroker:
             ENV_BRIDGE_URL: base_url,
             ENV_BRIDGE_TOKEN: self.token,
         }
-
-    def drain_context_events(self) -> list[dict[str, Any]]:
-        """Pop and return any remote ``AgentContext`` events emitted over the bridge."""
-        with self._events_lock:
-            items = list(self._context_events)
-            self._context_events.clear()
-            return items
 
     def _middlewares_for_call(self) -> tuple[Middleware, ...]:
         mws: list[Middleware] = [self.trace, *self._extra_middlewares]
@@ -187,12 +178,6 @@ class MCPHostBroker:
                     body = self._read_json()
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"invalid json: {exc}"})
-                    return
-
-                if path == "/v1/context/emit":
-                    with broker._events_lock:
-                        broker._context_events.append(body)
-                    self._send_json(HTTPStatus.OK, {"ok": True})
                     return
 
                 if path.startswith("/v1/servers/") and path.endswith("/call"):

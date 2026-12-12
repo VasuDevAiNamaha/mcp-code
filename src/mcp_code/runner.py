@@ -1,28 +1,24 @@
 """Script execution runner producing a budget-guarded :class:`ExecutionEnvelope`.
 
-Bridges an :class:`~mcp_code.MCPRegistry` to any pluggable :class:`~mcp_code.sandbox.Sandbox`
-(:class:`SubprocessSandbox`, :class:`DockerSandbox`, or :class:`InProcessSandbox`) via
-:class:`~mcp_code.broker.MCPHostBroker`.
+Orchestrates an :class:`~mcp_code.MCPRegistry`, :class:`~mcp_code.broker.MCPHostBroker`,
+pluggable :class:`~mcp_code.sandbox.Sandbox`, :class:`~mcp_code.render.PythonClassRenderer`,
+and :class:`~mcp_code.envelope.ContextBudgetGuard`.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import subprocess
-import sys
 import tempfile
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
 
 from mcp_code.broker import MCPHostBroker
-from mcp_code.context import ENV_RESULT_FILE
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
 from mcp_code.middleware import Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
-from mcp_code.render import render_connector_class, render_registry_api
+from mcp_code.render import PythonClassRenderer
 from mcp_code.sandbox import InProcessSandbox, Sandbox
 
 __all__ = ["ScriptRunner"]
@@ -41,12 +37,11 @@ def _format_connector_summary(registry: MCPRegistry) -> str:
 class ScriptRunner:
     """Executes agent-written Python scripts inside a pluggable :class:`Sandbox`.
 
-    * Defaults to :class:`InProcessSandbox` when ``sandbox`` is omitted for
-      instant local calls; pass :class:`SubprocessSandbox` or :class:`DockerSandbox`
+    * Defaults to :class:`InProcessSandbox` when ``sandbox`` is omitted for fast
+      local execution; pass :class:`SubprocessSandbox` or :class:`DockerSandbox`
       for real isolated execution over :class:`MCPHostBroker`.
-    * Use as a context manager (``with ScriptRunner(...) as runner:``) to keep
-      the host broker alive across multiple runs, or call :meth:`run` directly
-      (starts/stops an ephemeral broker per run if not already started).
+    * Inject custom ``guard`` or ``renderer`` subclasses to customize eviction
+      rules or LLM prompt formatting.
     """
 
     def __init__(
@@ -58,9 +53,10 @@ class ScriptRunner:
         scratch_dir: str | Path | None = None,
         max_context_chars: int = 16_000,
         preview_chars: int = 800,
+        guard: ContextBudgetGuard | None = None,
+        renderer: PythonClassRenderer | None = None,
         policy: PolicyGate | None = None,
-        extra_middlewares: tuple[Middleware, ...] = (),
-        config_path: str | Path | None = None,
+        extra_middlewares: Sequence[Middleware] = (),
         timeout_seconds: float = 30.0,
         prebind_connectors: bool = True,
     ) -> None:
@@ -71,14 +67,14 @@ class ScriptRunner:
         self.scratch_dir = (
             Path(scratch_dir) if scratch_dir else Path(tempfile.gettempdir()) / "mcp-code-scratch"
         )
-        self.guard = ContextBudgetGuard(
+        self.guard = guard or ContextBudgetGuard(
             scratch_dir=self.scratch_dir,
             max_chars=max_context_chars,
             preview_chars=preview_chars,
         )
+        self.renderer = renderer or PythonClassRenderer()
         self.policy = policy
-        self.extra_middlewares = extra_middlewares
-        self.config_path = Path(config_path) if config_path else None
+        self.extra_middlewares = tuple(extra_middlewares)
         self.timeout_seconds = timeout_seconds
         self.prebind_connectors = prebind_connectors
 
@@ -141,7 +137,7 @@ class ScriptRunner:
 
     def inspect_connector(self, name: str, *, include_helpers: bool = True) -> str:
         """Render connector ``name`` as a live Python class definition for the LLM."""
-        return render_connector_class(
+        return self.renderer.render_connector(
             name,
             self.registry.connector(name).tools(),
             include_helpers=include_helpers,
@@ -150,11 +146,11 @@ class ScriptRunner:
     def render_api(
         self,
         *,
-        connectors: list[str] | None = None,
+        connectors: Sequence[str] | None = None,
         include_helpers: bool = True,
     ) -> str:
         """Render all (or selected) connected MCP servers as live Python classes."""
-        return render_registry_api(
+        return self.renderer.render_registry(
             self.registry,
             connectors=connectors,
             include_helpers=include_helpers,
@@ -200,58 +196,6 @@ class ScriptRunner:
         env.trace = run_trace
         env.ok = res.ok and env.ok
         return self.guard.apply(env, run_id=rid)
-
-    def run_subprocess(
-        self,
-        code: str,
-        *,
-        timeout_seconds: float = 30.0,
-        run_id: str | None = None,
-        extra_env: Mapping[str, str] | None = None,
-    ) -> ExecutionEnvelope:
-        """Run ``code`` in a separate Python subprocess using the side-channel result file."""
-        rid = run_id or uuid.uuid4().hex[:10]
-        run_dir = self.scratch_dir / f"run_{rid}"
-        run_dir.mkdir(parents=True, exist_ok=True)
-        script_path = run_dir / "script.py"
-        result_path = run_dir / "envelope.json"
-        script_path.write_text(code, encoding="utf-8")
-
-        env_vars = {
-            **os.environ,
-            ENV_RESULT_FILE: str(result_path),
-            "MCP_CODE_SCRATCH_DIR": str(self.scratch_dir),
-            **(dict(extra_env) if extra_env else {}),
-        }
-        if self.config_path is not None:
-            env_vars["MCP_CODE_CONFIG"] = str(self.config_path)
-
-        try:
-            proc = subprocess.run(
-                [sys.executable, str(script_path)],
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                env=env_vars,
-                check=False,
-            )
-            ok = proc.returncode == 0
-            stdout = proc.stdout
-            stderr = proc.stderr
-        except subprocess.TimeoutExpired as exc:
-            ok = False
-            stdout = (
-                exc.stdout.decode("utf-8", errors="replace")
-                if isinstance(exc.stdout, bytes)
-                else (exc.stdout or "")
-            )
-            stderr = f"TimeoutError: script exceeded {timeout_seconds}s wall-clock limit"
-
-        envelope = _load_side_channel(result_path)
-        envelope.stdout = stdout
-        envelope.stderr = stderr
-        envelope.ok = ok and envelope.ok
-        return self.guard.apply(envelope, run_id=rid)
 
 
 def _load_side_channel(result_path: Path) -> ExecutionEnvelope:

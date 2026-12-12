@@ -18,6 +18,7 @@ import asyncio
 import inspect
 import json
 import time
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +28,7 @@ from mcp_code.errors import PolicyViolation
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult
 
 __all__ = [
+    "BaseMiddleware",
     "CallNext",
     "DryRun",
     "FileSink",
@@ -43,6 +45,13 @@ CallNext = Callable[[CallRequest], Awaitable[ToolResult]]
 
 @runtime_checkable
 class Middleware(Protocol):
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult: ...
+
+
+class BaseMiddleware(ABC):
+    """Optional ABC for user-defined middlewares."""
+
+    @abstractmethod
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult: ...
 
 
@@ -229,7 +238,23 @@ class PolicyGate:
         self.writes = 0
         self._lock = asyncio.Lock()
 
-    def _check(self, request: CallRequest) -> str | None:
+    @classmethod
+    def safe_default(cls, *, max_calls: int = 50, max_writes: int = 5) -> PolicyGate:
+        """Sensible agent preset: bounded calls/writes, destructive tools blocked."""
+        return cls(max_calls=max_calls, max_writes=max_writes, allow_destructive=False)
+
+    @classmethod
+    def read_only(cls, *, max_calls: int = 50) -> PolicyGate:
+        """Strict read-only preset: only tools annotated ``readOnlyHint=True`` may run."""
+        return cls(max_calls=max_calls, max_writes=0, allow_destructive=False)
+
+    @classmethod
+    def unrestricted(cls) -> PolicyGate:
+        """No call, write, or destructive limits."""
+        return cls()
+
+    def check(self, request: CallRequest) -> str | None:
+        """Return a denial reason string, or ``None`` if allowed. Override in subclasses."""
         spec = request.spec
         if request.tool in self.deny:
             return f"tool {request.tool!r} is denied by policy"
@@ -246,7 +271,7 @@ class PolicyGate:
 
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
         async with self._lock:
-            reason = self._check(request)
+            reason = self.check(request)
             if reason is None:
                 self.calls += 1
                 if not (request.spec is not None and request.spec.read_only):

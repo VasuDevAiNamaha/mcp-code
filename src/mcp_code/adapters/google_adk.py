@@ -12,14 +12,10 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import TracebackType
 from typing import Any
 
-from mcp_code.middleware import PolicyGate
-from mcp_code.registry import MCPRegistry
+from mcp_code.adapters.base import BaseSDKIntegration
 from mcp_code.runner import ScriptRunner
-from mcp_code.sandbox import Sandbox, SubprocessSandbox
-from mcp_code.types import ToolCallRecord
 
 __all__ = ["MCPCodeADK", "create_adk_tools"]
 
@@ -33,61 +29,28 @@ class _FallbackCodeExecutionResult:
     output_files: list[dict[str, Any]] = field(default_factory=list)
 
 
-class MCPCodeADK:
-    """First-class Google ADK integration (``LlmAgent(code_executor=...)`` + ``tools``)."""
+class MCPCodeADK(BaseSDKIntegration):
+    """First-class Google ADK integration (``LlmAgent(code_executor=...)`` + ``tools``).
 
-    def __init__(
-        self,
-        registry: MCPRegistry,
-        *,
-        sandbox: Sandbox | None = None,
-        scratch_dir: str | Path | None = None,
-        policy: PolicyGate | None = None,
-        max_context_chars: int = 16_000,
-        timeout_seconds: float = 30.0,
-    ) -> None:
-        self.registry = registry
-        self.runner = ScriptRunner(
-            registry,
-            sandbox=sandbox or SubprocessSandbox(),
-            scratch_dir=scratch_dir,
-            policy=policy,
-            max_context_chars=max_context_chars,
-            timeout_seconds=timeout_seconds,
-        )
+    Usage::
 
-    def start(self) -> MCPCodeADK:
-        self.runner.start()
-        return self
-
-    def close(self) -> None:
-        self.runner.close()
-
-    def __enter__(self) -> MCPCodeADK:
-        return self.start()
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> None:
-        self.close()
-
-    @property
-    def trace(self) -> list[ToolCallRecord]:
-        return list(self.runner.broker.trace.records)
+        with MCPCodeADK.from_config("mcp.json") as mcp_adk:
+            agent = LlmAgent(
+                name="ops_agent",
+                model="gemini-2.5-flash",
+                instruction=mcp_adk.instruction("Triage Sprint 14 blockers."),
+                code_executor=mcp_adk.code_executor(),
+            )
+    """
 
     def instruction(self, base_instruction: str = "") -> str:
         """Append live rendered Python MCP classes to an ADK ``LlmAgent`` instruction."""
-        api = self.runner.render_api()
-        block = (
+        return self.build_prompt(
+            base_instruction,
             "Write Python code blocks using the pre-bound MCP connector classes below "
             "(or `from mcp_code import connect`). Call `ctx.return_result(...)` for the final "
-            "answer and `ctx.register_artifact(name, path)` for large files.\n\n"
-            f"```python\n{api}\n```"
+            "answer and `ctx.register_artifact(name, path)` for large files.",
         )
-        return f"{base_instruction.rstrip()}\n\n{block}" if base_instruction.strip() else block
 
     def tools(self, *, inline_api: bool = True) -> list[Callable[..., Any]]:
         """Return ADK-compatible async tool functions backed by this integration."""
