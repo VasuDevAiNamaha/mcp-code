@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/mcp-code-icon.svg" alt="mcp-code" width="84" height="84" />
+<img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-icon.svg" alt="mcp-code" width="84" height="84" />
 
 # `mcp-code`
 
@@ -27,15 +27,15 @@ Standard MCP tool calling — even alongside a separate `run_python` tool — pu
 
 | | Built on the official `mcp>=2.3` Python SDK |
 | :---: | :--- |
-| <img src="docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **Up to 99.8% fewer tokens & 2× faster** — keeps LLM context flat on large tables, paginated APIs, and multi-MB logs. |
-| <img src="docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Zero-secret host authentication** — OAuth 2.1, Bearer headers, `httpx2.Auth`, and `stdio` credentials never enter the sandbox. |
-| <img src="docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Live typed discovery** — introspects MCP 2.3 schemas into `ToolResult[T]` Python methods with safety annotations. |
-| <img src="docs/assets/icons/layers.svg" width="20" height="20" alt="" /> | **Composable middleware** — built-in `CacheMiddleware`, `PolicyGate`, `Trace`, `Retry`, `FileSink`, `Transform`, and `DryRun`. |
-| <img src="docs/assets/icons/plug.svg" width="20" height="20" alt="" /> | **Native framework adapters** — drop-in support for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**. |
+| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **Up to 99.8% fewer tokens & 2× faster** — keeps LLM context flat on large tables, paginated APIs, and multi-MB logs. |
+| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Zero-secret host authentication** — OAuth 2.1, Bearer headers, `httpx2.Auth`, and `stdio` credentials never enter the sandbox. |
+| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Live typed discovery** — introspects MCP 2.3 schemas into `ToolResult[T]` Python methods with safety annotations. |
+| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" alt="" /> | **Composable middleware** — built-in `CacheMiddleware`, `PolicyGate`, `Trace`, `Retry`, `FileSink`, `Transform`, and `DryRun`. |
+| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/plug.svg" width="20" height="20" alt="" /> | **Native framework adapters** — drop-in support for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**. |
 
 ---
 
-## <img src="docs/assets/icons/chart.svg" width="20" height="20" align="absmiddle" alt="" /> Performance at Scale
+## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/chart.svg" width="20" height="20" align="absmiddle" alt="" /> Performance at Scale
 
 Evaluated with `langchain.agents.create_agent` using identical prompts and safety policies across five realistic data workloads spanning a 17 MB SQLite database (115K rows), an OAuth-protected paginated API, and a 2.3 MB JSONL event stream ([methodology & reproducible suite](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/)):
 
@@ -151,7 +151,7 @@ ctx.return_result(
 
 ---
 
-## <img src="docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Middleware, Caching & Policies
+## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Middleware, Caching & Policies
 
 Compose caching, retries, file sinks, transformations, dry-run previews, safety policies, and audit trails on any `Connector`, `ToolCaller`, `MCPRegistry`, or `MCPHostBroker`:
 
@@ -193,7 +193,7 @@ Read the full [**Middleware & Caching Guide**](https://vasudevainamaha.github.io
 
 ---
 
-## <img src="docs/assets/icons/shield.svg" width="20" height="20" align="absmiddle" alt="" /> Authentication & Zero-Secret Security
+## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" align="absmiddle" alt="" /> Authentication & Zero-Secret Security
 
 `mcp-code` delegates all transport and per-request authentication to your host's official `mcp>=2.3` SDK client — **credentials never enter the sandbox**:
 
