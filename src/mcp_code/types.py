@@ -10,8 +10,6 @@ from typing import TYPE_CHECKING, Any, Generic
 
 from typing_extensions import TypeVar
 
-from mcp_code.errors import ToolCallError
-
 if TYPE_CHECKING:
     from mcp_types import CallToolResult, Tool
 
@@ -273,6 +271,8 @@ class ToolResult(Generic[T]):
     def unwrap(self) -> T:
         """Return ``data`` or raise :class:`~mcp_code.errors.ToolCallError`."""
         if not self.ok:
+            from mcp_code.errors import ToolCallError
+
             raise ToolCallError(f"{self.server}.{self.tool} failed: {self.error}", self)
         return self.data
 

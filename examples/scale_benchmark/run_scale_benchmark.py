@@ -44,8 +44,7 @@ from langchain_core.tools import StructuredTool
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field, create_model
 
-import mcp_code
-from mcp_code import MCPRegistry, PolicyGate, SubprocessSandbox, ToolSpec
+from mcp_code import MCPRegistry, PolicyGate, SubprocessSandbox, ToolSpec, __version__
 from mcp_code.adapters import MCPCodeLangGraph
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -190,12 +189,10 @@ def _extract_json(text: str) -> dict[str, Any] | None:
             continue
     s, e = text.rfind("{"), text.rfind("}")
     if s != -1 and e > s:
-        try:
+        with contextlib.suppress(ValueError):
             obj = json.loads(text[s : e + 1])
             if isinstance(obj, dict):
                 return obj
-        except ValueError:
-            pass
     return None
 
 
@@ -535,12 +532,10 @@ def _audit_scripts(
                 scripts.append(code)
                 out_raw = tool_outputs.get(tc.get("id", ""), "")
                 ok = True
-                try:
+                with contextlib.suppress(ValueError):
                     p = json.loads(out_raw)
                     if isinstance(p, dict) and p.get("ok") is False:
                         ok = False
-                except ValueError:
-                    pass
                 outcomes.append(ok)
                 try:
                     tree = ast.parse(code)
@@ -807,7 +802,7 @@ def main() -> None:
         if not TRUTH_PATH.exists()
         else json.loads(TRUTH_PATH.read_text(encoding="utf-8"))
     )
-    print(f"mcp-code version : {mcp_code.__version__}", flush=True)
+    print(f"mcp-code version : {__version__}", flush=True)
     print(f"Model            : {args.model}", flush=True)
     print(
         f"DB size          : {truth['db_size_bytes'] / (1024 * 1024):.2f} MB (115,274 rows)",
@@ -843,7 +838,7 @@ def main() -> None:
                 json.dumps(
                     {
                         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                        "mcp_code_version": mcp_code.__version__,
+                        "mcp_code_version": __version__,
                         "model": args.model,
                         "ground_truth": truth,
                         "runs": [asdict(r) for r in runs],

@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mcp_types import AudioContent, CallToolResult, ImageContent, ResourceLink, TextContent
 
 from mcp_code import (
@@ -208,9 +209,28 @@ def test_cache_middleware_caches_reads_and_invalidates_on_write(tmp_path: Path) 
         assert calls["read"] == 2
 
 
+def test_adk_deduplicates_api_in_both_call_orders(registry: MCPRegistry, tmp_path: Path) -> None:
+    # Order A: instruction() first, then tools() -> API only in instruction
+    with MCPCodeADK(registry, scratch_dir=tmp_path / "adk1") as adk_a:
+        inst_a = adk_a.instruction("Ops.")
+        tools_a = adk_a.tools()
+        assert len(tools_a) == 1
+        assert "class Atlassian:" in inst_a
+        assert "class Atlassian:" not in (tools_a[0].__doc__ or "")
+
+    # Order B: tools() first, then instruction() -> API only in tools
+    with MCPCodeADK(registry, scratch_dir=tmp_path / "adk2") as adk_b:
+        tools_b = adk_b.tools()
+        inst_b = adk_b.instruction("Ops.")
+        assert len(tools_b) == 1
+        assert "class Atlassian:" in (tools_b[0].__doc__ or "")
+        assert "class Atlassian:" not in inst_b
+
+
 def test_sdk_integration_deduplicates_api_in_both_call_orders(
     registry: MCPRegistry, tmp_path: Path
 ) -> None:
+    pytest.importorskip("langchain_core")
     # Order A: tools() first, then system_prompt() -> API only in tools description
     with MCPCodeLangGraph(registry, scratch_dir=tmp_path / "s1") as lg_a:
         tools_a = lg_a.tools()
@@ -226,14 +246,6 @@ def test_sdk_integration_deduplicates_api_in_both_call_orders(
         assert len(tools_b) == 1
         assert "class Atlassian:" in prompt_b
         assert "class Atlassian:" not in tools_b[0].description
-
-    # ADK deduplication works identically
-    with MCPCodeADK(registry, scratch_dir=tmp_path / "s3") as adk:
-        inst = adk.instruction("Ops.")
-        adk_tools = adk.tools()
-        assert len(adk_tools) == 1
-        assert "class Atlassian:" in inst
-        assert "class Atlassian:" not in (adk_tools[0].__doc__ or "")
 
 
 def test_normalize_windows_virtual_paths(tmp_path: Path) -> None:
