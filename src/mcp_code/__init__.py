@@ -19,6 +19,7 @@ from mcp_code.errors import (
 )
 from mcp_code.middleware import DryRun, FileSink, Middleware, PolicyGate, Retry, Trace, Transform
 from mcp_code.registry import MCPRegistry
+from mcp_code.runner import ScriptRunner
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, ToolSpec
 
 try:
@@ -46,7 +47,8 @@ __all__ = [
     "Trace",
     "DryRun",
     "PolicyGate",
-    # Agent Context & Envelope
+    # Agent Context, Runner & Envelope
+    "ScriptRunner",
     "AgentContext",
     "ExecutionEnvelope",
     "ArtifactRef",
