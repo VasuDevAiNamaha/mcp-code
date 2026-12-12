@@ -1,19 +1,84 @@
-"""CrewAI adapter for ``mcp-code``.
+"""CrewAI integration for ``mcp-code``.
 
-Wraps a :class:`~mcp_code.ScriptRunner` as CrewAI ``BaseTool`` subclasses so
-CrewAI agents can discover connected MCP servers as live Python classes and
-execute composable Python scripts against them.
+Provides :class:`MCPCodeCrewAI` (owning an :class:`~mcp_code.broker.MCPHostBroker`
++ pluggable :class:`~mcp_code.sandbox.Sandbox`) and :func:`create_crewai_tools`
+returning CrewAI ``BaseTool`` subclasses.
 
 Requires ``pip install "mcp-code[crewai]"``.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import TracebackType
 from typing import Any
 
+from mcp_code.middleware import PolicyGate
+from mcp_code.registry import MCPRegistry
 from mcp_code.runner import ScriptRunner
+from mcp_code.sandbox import Sandbox, SubprocessSandbox
+from mcp_code.types import ToolCallRecord
 
-__all__ = ["create_crewai_tools"]
+__all__ = ["MCPCodeCrewAI", "create_crewai_tools"]
+
+
+class MCPCodeCrewAI:
+    """First-class CrewAI ``Agent`` & ``Crew`` integration."""
+
+    def __init__(
+        self,
+        registry: MCPRegistry,
+        *,
+        sandbox: Sandbox | None = None,
+        scratch_dir: str | Path | None = None,
+        policy: PolicyGate | None = None,
+        max_context_chars: int = 16_000,
+        timeout_seconds: float = 30.0,
+    ) -> None:
+        self.registry = registry
+        self.runner = ScriptRunner(
+            registry,
+            sandbox=sandbox or SubprocessSandbox(),
+            scratch_dir=scratch_dir,
+            policy=policy,
+            max_context_chars=max_context_chars,
+            timeout_seconds=timeout_seconds,
+        )
+
+    def start(self) -> MCPCodeCrewAI:
+        self.runner.start()
+        return self
+
+    def close(self) -> None:
+        self.runner.close()
+
+    def __enter__(self) -> MCPCodeCrewAI:
+        return self.start()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    @property
+    def trace(self) -> list[ToolCallRecord]:
+        return list(self.runner.broker.trace.records)
+
+    def backstory(self, base_backstory: str = "") -> str:
+        """Append the live rendered Python MCP classes to a CrewAI Agent's backstory."""
+        api = self.runner.render_api()
+        block = (
+            "You automate workflows by writing Python code with `run_mcp_code` using these "
+            f"connected MCP classes:\n\n```python\n{api}\n```"
+        )
+        return f"{base_backstory.rstrip()}\n\n{block}" if base_backstory.strip() else block
+
+    def tools(self, *, inline_api: bool = True) -> list[Any]:
+        """Return CrewAI ``BaseTool`` instances backed by this integration's sandbox & broker."""
+        return create_crewai_tools(self.runner, inline_api=inline_api)
 
 
 def create_crewai_tools(
@@ -21,12 +86,7 @@ def create_crewai_tools(
     *,
     inline_api: bool = False,
 ) -> list[Any]:
-    """Return CrewAI ``BaseTool`` instances backed by ``runner``.
-
-    When ``inline_api=True``, embeds the live Python class definitions for all
-    connected MCP servers directly into ``RunMCPCodeTool.description`` and
-    returns ``[RunMCPCodeTool()]``.
-    """
+    """Return CrewAI ``BaseTool`` instances backed by ``runner``."""
     try:
         from crewai.tools import BaseTool  # type: ignore[import-not-found]
         from pydantic import BaseModel, Field
@@ -74,7 +134,8 @@ def create_crewai_tools(
         "and ctx pre-bound. Returns a compact, budget-guarded JSON envelope."
     )
     if inline_api:
-        run_desc = f"{run_desc}\n\nConnected MCP Python API:\n```python\n{runner.render_api()}\n```"
+        api_block = runner.render_api()
+        run_desc = f"{run_desc}\n\nConnected MCP Python API:\n```python\n{api_block}\n```"
 
     class RunMCPCodeTool(BaseTool):  # type: ignore[misc]
         name: str = "run_mcp_code"

@@ -1,19 +1,111 @@
-"""LangGraph / LangChain adapter for ``mcp-code``.
+"""LangGraph & LangChain ``create_agent`` integration for ``mcp-code``.
 
-Maps :class:`~mcp_code.ExecutionEnvelope` onto LangGraph's native 3-channel model:
-
-* ``ToolMessage.content``  <- compact, budget-guarded ``envelope.to_llm_text()``
-* ``ToolMessage.artifact`` <- off-context ``artifacts`` + ``trace`` + ``state_updates``
-* ``Command`` (optional)   <- ``state_updates`` + dynamic ``goto`` on control signals
+Provides both the dedicated :class:`MCPCodeLangGraph` integration class
+(owning an :class:`~mcp_code.broker.MCPHostBroker` + pluggable :class:`~mcp_code.sandbox.Sandbox`)
+and the lower-level :func:`create_langgraph_tools` helper.
 
 Requires ``pip install "mcp-code[langgraph]"``.
 """
 
+from pathlib import Path
+from types import TracebackType
 from typing import Annotated, Any
 
+from mcp_code.middleware import PolicyGate
+from mcp_code.registry import MCPRegistry
 from mcp_code.runner import ScriptRunner
+from mcp_code.sandbox import Sandbox, SubprocessSandbox
+from mcp_code.types import ToolCallRecord
 
-__all__ = ["create_langgraph_tools"]
+__all__ = ["MCPCodeLangGraph", "create_langgraph_tools"]
+
+
+class MCPCodeLangGraph:
+    """First-class LangChain ``create_agent`` & LangGraph ``StateGraph`` integration.
+
+    Usage::
+
+        with MCPCodeLangGraph(registry, sandbox=SubprocessSandbox()) as mcp_lg:
+            agent = create_agent(
+                model="openai:gpt-4o",
+                tools=mcp_lg.tools(inline_api=True),
+                system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
+            )
+    """
+
+    def __init__(
+        self,
+        registry: MCPRegistry,
+        *,
+        sandbox: Sandbox | None = None,
+        scratch_dir: str | Path | None = None,
+        policy: PolicyGate | None = None,
+        max_context_chars: int = 16_000,
+        timeout_seconds: float = 30.0,
+    ) -> None:
+        self.registry = registry
+        self.runner = ScriptRunner(
+            registry,
+            sandbox=sandbox or SubprocessSandbox(),
+            scratch_dir=scratch_dir,
+            policy=policy,
+            max_context_chars=max_context_chars,
+            timeout_seconds=timeout_seconds,
+        )
+
+    def start(self) -> "MCPCodeLangGraph":
+        self.runner.start()
+        return self
+
+    def close(self) -> None:
+        self.runner.close()
+
+    def __enter__(self) -> "MCPCodeLangGraph":
+        return self.start()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    @property
+    def trace(self) -> list[ToolCallRecord]:
+        """Authoritative host-side audit trail of every MCP call made by the agent."""
+        return list(self.runner.broker.trace.records)
+
+    def broker_env(self) -> dict[str, str]:
+        """Return zero-secret bridge env vars to inject into external LangChain sandboxes."""
+        return self.runner.broker.sandbox_env()
+
+    def system_prompt(self, base_prompt: str = "") -> str:
+        """Append the live rendered Python MCP classes to ``base_prompt``."""
+        api = self.runner.render_api()
+        block = (
+            "You have access to connected MCP servers as Python classes via `run_mcp_code`.\n"
+            "Write Python with these pre-bound classes (or `from mcp_code import connect`), "
+            "save large outputs to `scratch_dir`, and call `ctx.return_result(...)` with only the "
+            "final answer.\n\n"
+            f"```python\n{api}\n```"
+        )
+        return f"{base_prompt.rstrip()}\n\n{block}" if base_prompt.strip() else block
+
+    def tools(
+        self,
+        *,
+        inline_api: bool = True,
+        return_command: bool = False,
+        approval_node: str = "human_review",
+    ) -> list[Any]:
+        """Build LangChain/LangGraph tools backed by this integration's sandbox & broker."""
+        return create_langgraph_tools(
+            self.runner,
+            inline_api=inline_api,
+            return_command=return_command,
+            approval_node=approval_node,
+        )
 
 
 def create_langgraph_tools(
@@ -23,14 +115,7 @@ def create_langgraph_tools(
     approval_node: str = "human_review",
     inline_api: bool = False,
 ) -> list[Any]:
-    """Build LangChain/LangGraph tools backed by ``runner``.
-
-    * ``inline_api=False`` (default): returns ``[list_mcp_connectors,
-      inspect_mcp_connector, run_mcp_code]`` for progressive discovery.
-    * ``inline_api=True``: embeds the live rendered Python ``class`` definitions
-      for all connected MCP servers straight into ``run_mcp_code``'s description
-      and returns ``[run_mcp_code]`` (zero discovery round-trips).
-    """
+    """Build LangChain/LangGraph tools backed by ``runner``."""
     try:
         from langchain_core.tools import StructuredTool
     except ImportError as exc:
@@ -98,7 +183,6 @@ def create_langgraph_tools(
         )
         return [exec_tool] if inline_api else [list_tool, inspect_tool, exec_tool]
 
-    # Command mode: updates LangGraph state + routes dynamically on ControlSignal
     from langchain_core.messages import ToolMessage
     from langchain_core.tools import InjectedToolCallId, tool
     from langgraph.types import Command

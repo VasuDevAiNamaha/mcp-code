@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping, Sequence
 from types import TracebackType
-from typing import Any
+from typing import Any, overload
 
 from mcp_code._loop import LoopThread
 from mcp_code.backend.base import MCPBackend
+from mcp_code.backend.bridge import BridgeBackend, list_bridge_servers
 from mcp_code.backend.client import ClientBackend
 from mcp_code.backend.config import load_config, target_from_entry
 from mcp_code.caller import ErrorPolicy
@@ -16,7 +17,9 @@ from mcp_code.connector import Connector
 from mcp_code.errors import ConfigError
 from mcp_code.middleware import Middleware
 
-__all__ = ["MCPRegistry"]
+__all__ = ["MCPRegistry", "connect"]
+
+ENV_CONFIG_PATH = "MCP_CODE_CONFIG"
 
 
 class MCPRegistry:
@@ -68,6 +71,44 @@ class MCPRegistry:
         reg = cls(middlewares=middlewares, on_error=on_error)
         reg.add(name, target)
         return reg
+
+    @classmethod
+    def from_bridge(
+        cls,
+        bridge_url: str | None = None,
+        token: str | None = None,
+        *,
+        servers: Sequence[str] | None = None,
+        middlewares: Sequence[Middleware] = (),
+        on_error: ErrorPolicy = "collect",
+    ) -> MCPRegistry:
+        """Connect to a host :class:`~mcp_code.broker.MCPHostBroker` with zero secrets."""
+        names = (
+            list(servers)
+            if servers is not None
+            else list_bridge_servers(bridge_url=bridge_url, token=token)
+        )
+        reg = cls(middlewares=middlewares, on_error=on_error)
+        for name in names:
+            reg.add_backend(BridgeBackend(name, bridge_url=bridge_url, token=token))
+        return reg
+
+    @classmethod
+    def from_env(
+        cls,
+        *,
+        middlewares: Sequence[Middleware] = (),
+        on_error: ErrorPolicy = "collect",
+    ) -> MCPRegistry:
+        """Auto-detect ``MCP_CODE_BRIDGE_URL`` (sandbox) or ``MCP_CODE_CONFIG`` (local)."""
+        if os.environ.get("MCP_CODE_BRIDGE_URL"):
+            return cls.from_bridge(middlewares=middlewares, on_error=on_error)
+        cfg = os.environ.get(ENV_CONFIG_PATH)
+        if cfg:
+            return cls.from_config(cfg, middlewares=middlewares, on_error=on_error)
+        raise ConfigError(
+            "Neither MCP_CODE_BRIDGE_URL nor MCP_CODE_CONFIG is set in the environment."
+        )
 
     def add(
         self,
@@ -159,3 +200,37 @@ class MCPRegistry:
         exc_tb: TracebackType | None,
     ) -> None:
         await self.aclose()
+
+
+_ENV_REGISTRY: MCPRegistry | None = None
+
+
+@overload
+def connect() -> MCPRegistry: ...
+
+
+@overload
+def connect(name: str, /) -> Connector: ...
+
+
+@overload
+def connect(name: str, second: str, /, *more: str) -> tuple[Connector, ...]: ...
+
+
+def connect(*names: str) -> MCPRegistry | Connector | tuple[Connector, ...]:
+    """One-line entry point for agent-written Python scripts running in any sandbox.
+
+    Auto-connects to ``MCP_CODE_BRIDGE_URL`` (host broker) or ``MCP_CODE_CONFIG``:
+
+    * ``connect()`` -> :class:`MCPRegistry`
+    * ``connect("atlassian")`` -> :class:`Connector`
+    * ``connect("atlassian", "github")`` -> ``(atlassian, github)``
+    """
+    global _ENV_REGISTRY
+    if _ENV_REGISTRY is None or _ENV_REGISTRY._closed:
+        _ENV_REGISTRY = MCPRegistry.from_env()
+    if not names:
+        return _ENV_REGISTRY
+    if len(names) == 1:
+        return _ENV_REGISTRY.connector(names[0])
+    return tuple(_ENV_REGISTRY.connector(n) for n in names)

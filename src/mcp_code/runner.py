@@ -1,37 +1,29 @@
 """Script execution runner producing a budget-guarded :class:`ExecutionEnvelope`.
 
-Supports two execution modes:
-
-* :meth:`ScriptRunner.run` — runs Python code against an already-connected
-  :class:`~mcp_code.MCPRegistry`, pre-binding every registered connector by name
-  plus ``registry``, ``ToolCaller``, and ``ctx`` (:class:`~mcp_code.AgentContext`).
-  Every call is traced automatically and guarded by :class:`ContextBudgetGuard`.
-* :meth:`ScriptRunner.run_subprocess` — runs Python code in a separate OS
-  subprocess with ``MCP_CODE_RESULT_FILE`` set as the side-channel and a wall-clock
-  timeout. Use container/MicroVM isolation for untrusted code in production.
+Bridges an :class:`~mcp_code.MCPRegistry` to any pluggable :class:`~mcp_code.sandbox.Sandbox`
+(:class:`SubprocessSandbox`, :class:`DockerSandbox`, or :class:`InProcessSandbox`) via
+:class:`~mcp_code.broker.MCPHostBroker`.
 """
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
-import traceback
 import uuid
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from types import TracebackType
 
-from mcp_code.caller import ToolCaller
-from mcp_code.context import ENV_RESULT_FILE, AgentContext
+from mcp_code.broker import MCPHostBroker
+from mcp_code.context import ENV_RESULT_FILE
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
-from mcp_code.middleware import Middleware, PolicyGate, Trace
+from mcp_code.middleware import Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import render_connector_class, render_registry_api
+from mcp_code.sandbox import InProcessSandbox, Sandbox
 
 __all__ = ["ScriptRunner"]
 
@@ -47,20 +39,35 @@ def _format_connector_summary(registry: MCPRegistry) -> str:
 
 
 class ScriptRunner:
-    """Executes agent-written Python scripts and returns a clean :class:`ExecutionEnvelope`."""
+    """Executes agent-written Python scripts inside a pluggable :class:`Sandbox`.
+
+    * Defaults to :class:`InProcessSandbox` when ``sandbox`` is omitted for
+      instant local calls; pass :class:`SubprocessSandbox` or :class:`DockerSandbox`
+      for real isolated execution over :class:`MCPHostBroker`.
+    * Use as a context manager (``with ScriptRunner(...) as runner:``) to keep
+      the host broker alive across multiple runs, or call :meth:`run` directly
+      (starts/stops an ephemeral broker per run if not already started).
+    """
 
     def __init__(
         self,
         registry: MCPRegistry,
         *,
+        sandbox: Sandbox | None = None,
+        broker: MCPHostBroker | None = None,
         scratch_dir: str | Path | None = None,
         max_context_chars: int = 16_000,
         preview_chars: int = 800,
         policy: PolicyGate | None = None,
         extra_middlewares: tuple[Middleware, ...] = (),
         config_path: str | Path | None = None,
+        timeout_seconds: float = 30.0,
+        prebind_connectors: bool = True,
     ) -> None:
         self.registry = registry
+        self.sandbox: Sandbox = sandbox or InProcessSandbox()
+        self._external_broker = broker
+        self._owned_broker: MCPHostBroker | None = None
         self.scratch_dir = (
             Path(scratch_dir) if scratch_dir else Path(tempfile.gettempdir()) / "mcp-code-scratch"
         )
@@ -72,6 +79,60 @@ class ScriptRunner:
         self.policy = policy
         self.extra_middlewares = extra_middlewares
         self.config_path = Path(config_path) if config_path else None
+        self.timeout_seconds = timeout_seconds
+        self.prebind_connectors = prebind_connectors
+
+    # ------------------------------------------------------------------ broker lifecycle
+    def _ensure_broker(self) -> tuple[MCPHostBroker, bool]:
+        """Return ``(broker, ephemeral)`` — starts an ephemeral broker if not entered."""
+        if self._external_broker is not None:
+            return self._external_broker, False
+        if self._owned_broker is not None:
+            return self._owned_broker, False
+        ephemeral = MCPHostBroker(
+            self.registry,
+            policy=self.policy,
+            middlewares=self.extra_middlewares,
+        )
+        if not isinstance(self.sandbox, InProcessSandbox):
+            ephemeral.start()
+        return ephemeral, True
+
+    def start(self) -> ScriptRunner:
+        if self._external_broker is None and self._owned_broker is None:
+            broker = MCPHostBroker(
+                self.registry,
+                policy=self.policy,
+                middlewares=self.extra_middlewares,
+            )
+            broker.start()
+            self._owned_broker = broker
+        return self
+
+    def close(self) -> None:
+        if self._owned_broker is not None:
+            self._owned_broker.stop()
+            self._owned_broker = None
+
+    def __enter__(self) -> ScriptRunner:
+        return self.start()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    @property
+    def broker(self) -> MCPHostBroker:
+        if self._external_broker is not None:
+            return self._external_broker
+        if self._owned_broker is None:
+            self.start()
+        assert self._owned_broker is not None
+        return self._owned_broker
 
     # ------------------------------------------------------------------ discovery helpers
     def list_connectors(self) -> str:
@@ -100,51 +161,44 @@ class ScriptRunner:
         )
 
     # ------------------------------------------------------------------ execution
-    def run(self, code: str, *, run_id: str | None = None) -> ExecutionEnvelope:
-        """Run ``code`` against the live :class:`MCPRegistry` with pre-bound connectors.
-
-        Pre-bound names in script scope:
-        * every registered connector by name (e.g. ``atlassian``)
-        * ``registry`` (:class:`MCPRegistry`)
-        * ``ToolCaller`` (:class:`~mcp_code.ToolCaller`)
-        * ``ctx`` (:class:`~mcp_code.AgentContext`)
-        * ``scratch_dir`` (:class:`~pathlib.Path`)
-        """
+    def run(
+        self,
+        code: str,
+        *,
+        run_id: str | None = None,
+        timeout_seconds: float | None = None,
+        extra_env: Mapping[str, str] | None = None,
+    ) -> ExecutionEnvelope:
+        """Execute ``code`` in the configured :class:`Sandbox` and return an envelope."""
         rid = run_id or uuid.uuid4().hex[:10]
-        self.scratch_dir.mkdir(parents=True, exist_ok=True)
-        trace = Trace()
-        ctx = AgentContext()
+        run_dir = self.scratch_dir / f"run_{rid}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        result_file = run_dir / "envelope.json"
 
-        middlewares: list[Middleware] = [trace, *self.extra_middlewares]
-        if self.policy is not None:
-            middlewares.append(self.policy)
+        broker, ephemeral = self._ensure_broker()
+        trace_before = len(broker.trace.records)
+        try:
+            res = self.sandbox.execute(
+                code,
+                broker=broker,
+                scratch_dir=self.scratch_dir,
+                result_file=result_file,
+                prebind_connectors=self.registry.names if self.prebind_connectors else (),
+                timeout_seconds=(
+                    timeout_seconds if timeout_seconds is not None else self.timeout_seconds
+                ),
+                extra_env=extra_env,
+            )
+            run_trace = list(broker.trace.records[trace_before:])
+        finally:
+            if ephemeral:
+                broker.stop()
 
-        namespace: dict[str, Any] = {
-            "__name__": "__mcp_code_script__",
-            "registry": self.registry,
-            "ToolCaller": ToolCaller,
-            "ctx": ctx,
-            "scratch_dir": self.scratch_dir,
-        }
-        for cname in self.registry.names:
-            namespace[cname] = self.registry.connector(cname).use(*middlewares)
-
-        stdout_buf = io.StringIO()
-        stderr_buf = io.StringIO()
-        ok = True
-
-        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-            try:
-                exec(compile(code, f"<mcp-code:{rid}>", "exec"), namespace)
-            except Exception:
-                ok = False
-                stderr_buf.write(traceback.format_exc())
-
-        env = ctx.envelope
-        env.stdout = stdout_buf.getvalue()
-        env.stderr = stderr_buf.getvalue()
-        env.trace = list(trace.records)
-        env.ok = ok and env.ok
+        env = _load_side_channel(result_file)
+        env.stdout = res.stdout
+        env.stderr = res.stderr
+        env.trace = run_trace
+        env.ok = res.ok and env.ok
         return self.guard.apply(env, run_id=rid)
 
     def run_subprocess(

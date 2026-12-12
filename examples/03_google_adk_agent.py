@@ -1,20 +1,18 @@
-"""Example 03: Google ADK agent using ``mcp-code``.
+"""Example 03: Google ADK ``LlmAgent`` using ``MCPCodeADK`` & native ``BaseCodeExecutor``.
 
-Demonstrates:
-* Wiring ``create_adk_tools(runner, inline_api=True)`` into a Google ADK ``LlmAgent``
-  so Gemini immediately sees the live Python classes for all connected MCP servers.
-* Automatic mapping of ``ExecutionEnvelope`` onto ADK's ``tool_context.save_artifact()``,
-  ``tool_context.state``, and ``tool_context.actions.skip_summarization``.
+Shows BOTH:
+1. Native ADK ``LlmAgent(code_executor=mcp_adk.code_executor())`` executing Python
+   in a real ``SubprocessSandbox`` bridged to ``MCPHostBroker``.
+2. ADK function tools (``mcp_adk.tools(inline_api=True)``) syncing artifacts &
+   ``session.state``.
 
-Run (works out-of-the-box even without ``google-adk`` installed; if ``google-adk``
-is installed, it also constructs a real ``google.adk.agents.LlmAgent``):
+Run:
     uv run python examples/03_google_adk_agent.py
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,75 +20,74 @@ from typing import Any
 
 from _demo_server import demo_registry
 
-from mcp_code import PolicyGate, ScriptRunner
-from mcp_code.adapters import create_adk_tools
+from mcp_code import PolicyGate, SubprocessSandbox
+from mcp_code.adapters import MCPCodeADK
 
 
 @dataclass
-class _LocalADKActions:
-    skip_summarization: bool = False
+class _CodeIn:
+    code: str
 
 
 @dataclass
-class _LocalADKToolContext:
-    """Minimal stand-in matching Google ADK's ToolContext when running locally."""
-
+class _Session:
     state: dict[str, Any] = field(default_factory=dict)
-    actions: _LocalADKActions = field(default_factory=_LocalADKActions)
-    artifacts: dict[str, Any] = field(default_factory=dict)
 
-    async def save_artifact(self, *, filename: str, artifact: Any) -> int:
-        self.artifacts[filename] = artifact
-        return len(self.artifacts)
+
+@dataclass
+class _InvocationCtx:
+    session: _Session = field(default_factory=_Session)
 
 
 async def main() -> None:
-    with demo_registry() as registry, tempfile.TemporaryDirectory() as tmp:
-        runner = ScriptRunner(
+    with (
+        demo_registry() as registry,
+        tempfile.TemporaryDirectory() as tmp,
+        MCPCodeADK(
             registry,
+            sandbox=SubprocessSandbox(),
             scratch_dir=Path(tmp),
             policy=PolicyGate(max_calls=20, allow_destructive=False),
-        )
-        tools = create_adk_tools(runner, inline_api=True)
-        run_mcp_code = tools[0]
+        ) as mcp_adk,
+    ):
+        executor = mcp_adk.code_executor()
 
-        print("=== ADK Tool Docstring Seen by Gemini ===")
-        print(run_mcp_code.__doc__)
-        print()
-
-        # If google-adk is installed, construct a real LlmAgent:
+        # When google-adk is installed, plug straight into LlmAgent:
         try:
             from google.adk.agents import LlmAgent  # type: ignore[import-not-found]
 
             agent = LlmAgent(
-                name="mcp_coding_agent",
+                name="ops_agent",
                 model="gemini-2.5-flash",
-                instruction="Use `run_mcp_code` to orchestrate connected MCP classes in Python.",
-                tools=tools,
+                instruction=mcp_adk.instruction("Triage Sprint 14 blockers and check GitHub PRs."),
+                code_executor=executor,
             )
-            print(f"Built real Google ADK LlmAgent: {agent.name} ({len(agent.tools)} tool)")
+            print(f"Constructed real Google ADK LlmAgent `{agent.name}` with MCPADKCodeExecutor!")
         except ImportError:
             print(
-                "(google-adk not installed — running ADK tool contract directly; "
+                "(google-adk not installed — executing MCPCodeADK.code_executor() directly; "
                 "install with `uv sync --extra google-adk` for a live LlmAgent)"
             )
 
-        # Execute an agent-written Python script through the ADK tool adapter
-        tc = _LocalADKToolContext()
+        print("\n=== ADK Instruction (Live Python Classes) ===")
+        print(mcp_adk.instruction("Triage Sprint 14 blockers."))
+
+        # Run a real Python code block inside SubprocessSandbox via ADK's BaseCodeExecutor!
+        inv = _InvocationCtx()
         code = """
 out = scratch_dir / "sprint_tickets.json"
 res = atlassian.save_to_file(out).search_jira_tickets(jql="sprint = 14")
 ctx.register_artifact("sprint_tickets.json", out, summary="Sprint 14 tickets")
 ctx.set_state("sprint_ticket_count", len(res.unwrap()["issues"]))
-ctx.set_control("skip_summarization")
 ctx.return_result({"saved": True, "count": len(res.unwrap()["issues"])})
 """
-        result = await run_mcp_code(code, tool_context=tc)
-        print("\n=== ADK Tool Return Dict (LLM-Facing) ===")
-        print(json.dumps(result, indent=2))
-        print("ADK session.state:", tc.state)
-        print("ADK actions.skip_summarization:", tc.actions.skip_summarization)
-        print("ADK saved artifacts:", list(tc.artifacts.keys()))
+        result = executor.execute_code(inv, _CodeIn(code=code))
+        assert not result.stderr, result.stderr
+        print("\n=== ADK CodeExecutionResult.stdout ===")
+        print(result.stdout)
+        print("ADK session.state synced:", inv.session.state)
+        print("ADK output_files:", result.output_files)
+        print(f"Host broker trace calls: {len(mcp_adk.trace)}")
 
 
 if __name__ == "__main__":

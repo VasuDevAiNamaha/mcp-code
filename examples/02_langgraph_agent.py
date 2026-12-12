@@ -1,19 +1,10 @@
-"""Example 02: LangGraph agent using ``mcp-code`` (live compiled StateGraph).
+"""Example 02: LangGraph & LangChain ``create_agent`` using ``MCPCodeLangGraph``.
 
-Demonstrates:
-1. ``inline_api=True`` — the LLM loads ``run_mcp_code`` with the live Python
-   ``class Atlassian`` and ``class Github`` definitions already embedded in the
-   tool description (no stub files, zero discovery round-trips).
-2. ``response_format="content_and_artifact"`` — compact final answer goes into
-   ``ToolMessage.content``; saved files & call trace stay in ``ToolMessage.artifact``.
-3. ``return_command=True`` — ``ctx.set_control("approval_required", ...)`` routes
-   directly to a ``human_review`` node via LangGraph ``Command``.
+Uses ``MCPCodeLangGraph`` with a real ``SubprocessSandbox`` + ``MCPHostBroker``
+so agent-written Python runs in a separate OS process with zero MCP secrets.
 
 Run:
     uv run --extra langgraph python examples/02_langgraph_agent.py
-
-Swap ``scripted_llm`` for ``ChatOpenAI(...).bind_tools(tools)`` or
-``ChatGoogleGenerativeAI(...).bind_tools(tools)`` to run with a real model.
 """
 
 import json
@@ -27,8 +18,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
-from mcp_code import MCPRegistry, PolicyGate, ScriptRunner
-from mcp_code.adapters import create_langgraph_tools
+from mcp_code import PolicyGate, SubprocessSandbox
+from mcp_code.adapters import MCPCodeLangGraph
 
 
 class AgentState(TypedDict):
@@ -36,23 +27,34 @@ class AgentState(TypedDict):
     step: int
 
 
-def run_multi_mcp_graph(registry: MCPRegistry, scratch: Path) -> None:
-    runner = ScriptRunner(
-        registry,
-        scratch_dir=scratch,
-        policy=PolicyGate(max_calls=20, allow_destructive=False),
-    )
+def main() -> None:
+    with (
+        demo_registry() as registry,
+        tempfile.TemporaryDirectory() as tmp,
+        MCPCodeLangGraph(
+            registry,
+            sandbox=SubprocessSandbox(),
+            scratch_dir=Path(tmp),
+            policy=PolicyGate(max_calls=20, allow_destructive=False),
+        ) as mcp_lg,
+    ):
+        tools = mcp_lg.tools(inline_api=True)
+        print("=== System Prompt with Live Python Classes ===")
+        print(mcp_lg.system_prompt("You are an engineering ops assistant."))
+        print()
 
-    # inline_api=True embeds live Python classes directly in the tool description!
-    tools = create_langgraph_tools(runner, inline_api=True)
-    print("=== Tool Description Seen by the LangGraph LLM ===")
-    print(tools[0].description)
-    print()
+        # With a real LLM (LangChain 1.x):
+        #   from langchain.agents import create_agent
+        #   agent = create_agent(
+        #       model="openai:gpt-4o",
+        #       tools=mcp_lg.tools(inline_api=True),
+        #       system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
+        #   )
 
-    def scripted_llm(state: AgentState) -> dict[str, Any]:
-        if state["step"] == 0:
-            # On Turn 1, the LLM already knows `atlassian` & `github` classes and writes Python!
-            code = """
+        def scripted_llm(state: AgentState) -> dict[str, Any]:
+            if state["step"] == 0:
+                code = """
+import json
 issues = atlassian.search_jira_tickets(jql="sprint = 14", priority="High").unwrap()["issues"]
 prs = github.list_pull_requests(repo="acme/core", state="open").unwrap()
 
@@ -65,54 +67,47 @@ rows = [
     }
     for t in issues
 ]
-report_path.write_text(__import__("json").dumps(rows, indent=2), encoding="utf-8")
+report_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
 ctx.register_artifact(
     "high_priority_report", report_path, summary="High-priority Sprint 14 tickets"
 )
 ctx.return_result({"high_priority_without_pr": [r["key"] for r in rows if not r["open_pr"]]})
 """
-            return {
-                "step": 1,
-                "messages": [
-                    AIMessage(
-                        content="",
-                        tool_calls=[
-                            {"id": "call_1", "name": "run_mcp_code", "args": {"code": code}}
-                        ],
-                    )
-                ],
-            }
-        return {"step": 2, "messages": [AIMessage(content="ENG-102 is high-priority with no PR.")]}
+                return {
+                    "step": 1,
+                    "messages": [
+                        AIMessage(
+                            content="",
+                            tool_calls=[
+                                {"id": "call_1", "name": "run_mcp_code", "args": {"code": code}}
+                            ],
+                        )
+                    ],
+                }
+            return {"step": 2, "messages": [AIMessage(content="ENG-102 lacks an open PR.")]}
 
-    def route(state: AgentState) -> str:
-        last = state["messages"][-1]
-        return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
+        def route(state: AgentState) -> str:
+            last = state["messages"][-1]
+            return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
 
-    graph = StateGraph(AgentState)
-    graph.add_node("agent", scripted_llm)
-    graph.add_node("tools", ToolNode(tools))
-    graph.add_edge(START, "agent")
-    graph.add_conditional_edges("agent", route, {"tools": "tools", END: END})
-    graph.add_edge("tools", "agent")
-    app = graph.compile()
+        graph = StateGraph(AgentState)
+        graph.add_node("agent", scripted_llm)
+        graph.add_node("tools", ToolNode(tools))
+        graph.add_edge(START, "agent")
+        graph.add_conditional_edges("agent", route, {"tools": "tools", END: END})
+        graph.add_edge("tools", "agent")
+        app = graph.compile()
 
-    out = app.invoke(
-        {
-            "messages": [HumanMessage(content="Which High-priority Sprint 14 tickets lack a PR?")],
-            "step": 0,
-        }
-    )
-    tool_msg = next(m for m in out["messages"] if isinstance(m, ToolMessage))
-    print("=== ToolMessage.content (Small, LLM-Facing) ===")
-    print(tool_msg.content)
-    print("\n=== ToolMessage.artifact (Off-Context Files & Trace) ===")
-    print(json.dumps(tool_msg.artifact, indent=2))
-
-
-def main() -> None:
-    with demo_registry() as registry, tempfile.TemporaryDirectory() as tmp:
-        run_multi_mcp_graph(registry, Path(tmp))
+        out = app.invoke(
+            {"messages": [HumanMessage(content="Find High-priority Sprint 14 blockers")], "step": 0}
+        )
+        tool_msg = next(m for m in out["messages"] if isinstance(m, ToolMessage))
+        print("=== ToolMessage.content (Compact, LLM-Facing) ===")
+        print(tool_msg.content)
+        print("\n=== ToolMessage.artifact (Off-Context Files & Subprocess Trace) ===")
+        print(json.dumps(tool_msg.artifact, indent=2))
+        print(f"\nAuthoritative host broker trace count: {len(mcp_lg.trace)}")
 
 
 if __name__ == "__main__":
