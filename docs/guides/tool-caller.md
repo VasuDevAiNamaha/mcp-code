@@ -55,6 +55,8 @@ all_issues = [
 
 ## Built-In Middlewares & Policy Presets
 
+For full runnable examples of every middleware — including `CacheMiddleware` LRU+TTL caching, write invalidation, onion composition order, custom `PolicyGate` rules, and custom `BaseMiddleware` — see the dedicated [Middleware & Caching Guide](middleware.md).
+
 | Middleware | Fluent Method | Purpose |
 | :--- | :--- | :--- |
 | `FileSink` | `.save_to_file(path, format="json"\|"jsonl"\|"text", append=False)` | Streams tool output directly to disk (`res.meta["path"]`) |

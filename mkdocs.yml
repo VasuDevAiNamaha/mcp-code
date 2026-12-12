@@ -1,5 +1,5 @@
 site_name: mcp-code
-site_description: Let AI agents and Python code call any MCP server directly — cutting token usage up to 99.8% at scale with zero-secret host-side authentication.
+site_description: Call any MCP server directly from Python — cut agent tokens up to 99.8% at scale with zero-secret host-side authentication.
 site_url: https://vasudevainamaha.github.io/mcp-code/
 repo_url: https://github.com/VasuDevAiNamaha/mcp-code
 repo_name: VasuDevAiNamaha/mcp-code
@@ -7,6 +7,8 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  logo: assets/mcp-code-icon.svg
+  favicon: assets/mcp-code-icon.svg
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -55,13 +57,16 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Getting Started: getting-started.md
-  - Guides:
-      - Benchmarks & Scaling: guides/benchmarks.md
+  - Tutorials:
+      - Getting Started: getting-started.md
+  - How-To Guides:
+      - Middleware & Caching: guides/middleware.md
+      - Connectors & ToolCaller: guides/tool-caller.md
+      - Agent Framework Integrations: guides/sdk-integrations.md
       - Authentication & Security: guides/authentication.md
-      - Best Practices & Lessons Learned: guides/best-practices.md
-      - ToolCaller, Connector & Middleware: guides/tool-caller.md
+      - Extending mcp-code: guides/extensibility.md
+  - Explanation:
       - Host Broker, Sandboxes & Context: guides/context-and-sandboxes.md
-      - Agent SDK Integrations: guides/sdk-integrations.md
-      - Extensibility: guides/extensibility.md
+      - Production Best Practices: guides/best-practices.md
+      - Scaling Benchmarks: guides/benchmarks.md
   - Releases: releases.md
