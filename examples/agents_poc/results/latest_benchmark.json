@@ -1,0 +1,255 @@
+{
+  "timestamp_utc": "2026-12-12T19:48:45.304998+00:00",
+  "mcp_code_version": "0.1.2",
+  "model": "openai/gpt-4.1-mini",
+  "mcp_server": "https://mcp.deepwiki.com/mcp",
+  "ground_truth": {
+    "B": {
+      "repos": {
+        "modelcontextprotocol/python-sdk": {
+          "total_lines": 60,
+          "total_chars": 1998,
+          "mentions_mcp": 3,
+          "mentions_async": 0
+        },
+        "langchain-ai/langgraph": {
+          "total_lines": 56,
+          "total_chars": 1778,
+          "mentions_mcp": 0,
+          "mentions_async": 0
+        },
+        "pydantic/pydantic-ai": {
+          "total_lines": 92,
+          "total_chars": 3329,
+          "mentions_mcp": 4,
+          "mentions_async": 0
+        },
+        "fastapi/fastapi": {
+          "total_lines": 58,
+          "total_chars": 1934,
+          "mentions_mcp": 0,
+          "mentions_async": 1
+        }
+      },
+      "largest_repo": "pydantic/pydantic-ai"
+    },
+    "C": {
+      "total_lines": 9858,
+      "total_words": 43005,
+      "total_chars": 482117,
+      "counts": {
+        "Streamable": 343,
+        "stdio": 201,
+        "ClientSession": 124,
+        "FastMCP": 39
+      },
+      "sample_headings": [
+        "### Transport Abstraction",
+        "### Client and ClientSession",
+        "## Transport Layer",
+        "### 1. Server Creation and Transports",
+        "### stdio Transport"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "scenario": "A",
+      "mode": "direct_mcp",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 16.13,
+      "llm_turns": 2,
+      "prompt_tokens": 1109,
+      "completion_tokens": 171,
+      "total_tokens": 1280,
+      "estimated_cost_usd": 0.000717,
+      "mcp_tool_calls": 1,
+      "raw_mcp_chars": 2838,
+      "llm_tool_chars": 2838,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Answered Streamable HTTP summary"
+      ],
+      "final_answer_preview": "- Streamable HTTP transport in 'modelcontextprotocol/python-sdk' exposes asynchronous read/write message streams to ClientSession, translating writes into HTTP POST requests and HTTP/SSE responses back into MCP messages, with connection opened on async context entry.\n\n- It manages message sending via a background post_writer task that handles initialization, metadata, and routing, while receiving "
+    },
+    {
+      "scenario": "A",
+      "mode": "mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 15.88,
+      "llm_turns": 2,
+      "prompt_tokens": 2666,
+      "completion_tokens": 208,
+      "total_tokens": 2874,
+      "estimated_cost_usd": 0.001399,
+      "mcp_tool_calls": 1,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 744,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Answered Streamable HTTP summary"
+      ],
+      "final_answer_preview": "- `Client(\"http://.../mcp\")` selects Streamable HTTP; entering `async with` opens the transport, which carries MCP messages between client and server.\n- HTTP uses `POST` to send messages, `GET` for the server-to-client SSE stream, and `DELETE` to terminate a session; the client can reconnect a dropped GET stream using `Last-Event-ID`.\n- The legacy protocol uses sessions, while 2026-era requests ca"
+    },
+    {
+      "scenario": "A",
+      "mode": "deepagents_mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 22.04,
+      "llm_turns": 5,
+      "prompt_tokens": 15405,
+      "completion_tokens": 415,
+      "total_tokens": 15820,
+      "estimated_cost_usd": 0.006826,
+      "mcp_tool_calls": 1,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 1071,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Answered Streamable HTTP summary"
+      ],
+      "final_answer_preview": "[\n  \"Client(\\\"https://\u2026\\\") selects Streamable HTTP automatically; entering `async with` opens the transport, which yields read and write message streams.\",\n  \"The transport sends outgoing messages as HTTP POSTs and handles server messages from POST responses and a background SSE GET stream; it tracks the session ID from response headers and includes it in subsequent requests.\",\n  \"It reconnects dr"
+    },
+    {
+      "scenario": "B",
+      "mode": "direct_mcp",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 16.41,
+      "llm_turns": 2,
+      "prompt_tokens": 3783,
+      "completion_tokens": 1087,
+      "total_tokens": 4870,
+      "estimated_cost_usd": 0.003252,
+      "mcp_tool_calls": 4,
+      "raw_mcp_chars": 9039,
+      "llm_tool_chars": 9039,
+      "accuracy_passed": false,
+      "accuracy_notes": [
+        "Exact line/char matches: 0/8; largest=pydantic/pydantic-ai",
+        "Missed largest repo: expected pydantic/pydantic-ai",
+        "modelcontextprotocol/python-sdk total_lines: expected 60",
+        "modelcontextprotocol/python-sdk total_chars: expected 1998",
+        "langchain-ai/langgraph total_lines: expected 56",
+        "langchain-ai/langgraph total_chars: expected 1778",
+        "pydantic/pydantic-ai total_lines: expected 92",
+        "pydantic/pydantic-ai total_chars: expected 3329",
+        "fastapi/fastapi total_lines: expected 58",
+        "fastapi/fastapi total_chars: expected 1934"
+      ],
+      "final_answer_preview": "I have retrieved the wiki structure text for each repository. Now I will calculate the requested metrics for each:\n\n1. total_lines (number of lines in the returned wiki structure text)\n2. total_chars (exact character count of the returned text)\n3. mentions_mcp (case-insensitive count of substring 'mcp')\n4. mentions_async (case-insensitive count of substring 'async')\n\nCalculations for each repo:"
+    },
+    {
+      "scenario": "B",
+      "mode": "mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 23.03,
+      "llm_turns": 2,
+      "prompt_tokens": 3541,
+      "completion_tokens": 768,
+      "total_tokens": 4309,
+      "estimated_cost_usd": 0.002645,
+      "mcp_tool_calls": 5,
+      "raw_mcp_chars": 9039,
+      "llm_tool_chars": 954,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Exact line/char matches: 8/8; largest=pydantic/pydantic-ai"
+      ],
+      "final_answer_preview": "# DeepWiki Documentation Structure Audit\n\n| Repository                   | Total Lines | Total Chars | Mentions MCP | Mentions Async |\n|-----------------------------|-------------|-------------|--------------|----------------|\n| modelcontextprotocol/python-sdk | 60          | 1998        | 3            | 0              |\n| langchain-ai/langgraph       | 56          | 1778        | 0            | 0"
+    },
+    {
+      "scenario": "B",
+      "mode": "deepagents_mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 37.1,
+      "llm_turns": 7,
+      "prompt_tokens": 27327,
+      "completion_tokens": 1489,
+      "total_tokens": 28816,
+      "estimated_cost_usd": 0.013313,
+      "mcp_tool_calls": 5,
+      "raw_mcp_chars": 9039,
+      "llm_tool_chars": 1589,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Exact line/char matches: 8/8; largest=pydantic/pydantic-ai"
+      ],
+      "final_answer_preview": "Here is the audit summary of the DeepWiki documentation structure for the 4 GitHub repositories:\n\n| Repository                   | Total Lines | Total Chars | Mentions MCP | Mentions Async |\n|-----------------------------|-------------|-------------|--------------|----------------|\n| modelcontextprotocol/python-sdk | 60          | 1998        | 3            | 0              |\n| langchain-ai/langgr"
+    },
+    {
+      "scenario": "C",
+      "mode": "direct_mcp",
+      "model": "openai/gpt-4.1-mini",
+      "ok": false,
+      "error": "APIStatusError: Error code: 402 - Prompt tokens limit exceeded: 123478 > 40377. To increase, visit https://openrouter.ai/settings/credits and upgrade to a paid account",
+      "wall_seconds": 4.26,
+      "llm_turns": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": 0.0,
+      "mcp_tool_calls": 1,
+      "raw_mcp_chars": 482117,
+      "llm_tool_chars": 0,
+      "accuracy_passed": false,
+      "accuracy_notes": [
+        "Failed during execution"
+      ],
+      "final_answer_preview": ""
+    },
+    {
+      "scenario": "C",
+      "mode": "mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": true,
+      "error": null,
+      "wall_seconds": 21.34,
+      "llm_turns": 2,
+      "prompt_tokens": 3552,
+      "completion_tokens": 757,
+      "total_tokens": 4309,
+      "estimated_cost_usd": 0.002632,
+      "mcp_tool_calls": 1,
+      "raw_mcp_chars": 482117,
+      "llm_tool_chars": 1518,
+      "accuracy_passed": true,
+      "accuracy_notes": [
+        "Exact numeric matches: 6/6"
+      ],
+      "final_answer_preview": "{\n  \"total_lines\": 9858,\n  \"total_words\": 43005,\n  \"term_counts\": {\n    \"Streamable\": 343,\n    \"stdio\": 201,\n    \"ClientSession\": 124,\n    \"FastMCP\": 39\n  },\n  \"first_5_headings_with_transport_or_session\": [\n    \"### Transport Abstraction\",\n    \"### Client and ClientSession\",\n    \"## Transport Layer\",\n    \"### 1. Server Creation and Transports\",\n    \"### stdio Transport\"\n  ],\n  \"transport_sessions"
+    },
+    {
+      "scenario": "C",
+      "mode": "deepagents_mcp_code",
+      "model": "openai/gpt-4.1-mini",
+      "ok": false,
+      "error": "GraphRecursionError: Recursion limit of 16 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT",
+      "wall_seconds": 24.39,
+      "llm_turns": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": 0.0,
+      "mcp_tool_calls": 0,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 0,
+      "accuracy_passed": false,
+      "accuracy_notes": [
+        "Failed during execution"
+      ],
+      "final_answer_preview": ""
+    }
+  ]
+}
