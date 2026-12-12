@@ -27,7 +27,7 @@ from mcp_code.adapters import (
 
 
 def test_host_broker_bridge_backend_and_policy_enforcement(registry: MCPRegistry) -> None:
-    policy = PolicyGate(max_calls=5, allow_destructive=False)
+    policy = PolicyGate(max_calls=1, allow_destructive=False)
     with MCPHostBroker(registry, policy=policy) as broker:
         with MCPRegistry.from_bridge(broker.url, broker.token) as remote:
             assert remote.names == ["atlassian"]
@@ -37,13 +37,39 @@ def test_host_broker_bridge_backend_and_policy_enforcement(registry: MCPRegistry
             assert res.ok
             assert res.unwrap()["summary"] == "Fix auth race"
 
-            # Host-side PolicyGate blocks destructive call across the HTTP bridge!
+            # Host-side PolicyGate blocks destructive call across the HTTP bridge (HTTP 403)
             with pytest.raises(PolicyViolation, match="destructive"):
                 atlassian.delete_jira_ticket(issue_key="ENG-1")
 
-        # Audit trail captured on the host
-        assert len(broker.trace.records) >= 1
-        assert broker.trace.records[0].tool == "getJiraTicket"
+            # Host-side PolicyGate blocks call-budget exhaustion across the HTTP bridge (HTTP 403)
+            with pytest.raises(PolicyViolation, match="budget"):
+                atlassian.get_jira_ticket(issue_key="ENG-2")
+
+        # Audit trail captured on the host includes allowed AND blocked calls
+        assert len(broker.trace.records) == 3
+
+        ok_rec, destructive_rec, budget_rec = broker.trace.records
+        assert ok_rec.tool == "getJiraTicket"
+        assert ok_rec.ok is True
+        assert ok_rec.error is None
+
+        assert destructive_rec.server == "atlassian"
+        assert destructive_rec.tool == "delete_jira_ticket"
+        assert destructive_rec.arguments == {"issueKey": "ENG-1"}
+        assert destructive_rec.ok is False
+        assert destructive_rec.dry_run is False
+        assert destructive_rec.error is not None
+        assert "PolicyViolation" in destructive_rec.error
+        assert "destructive" in destructive_rec.error
+
+        assert budget_rec.server == "atlassian"
+        assert budget_rec.tool == "getJiraTicket"
+        assert budget_rec.arguments == {"issueKey": "ENG-2"}
+        assert budget_rec.ok is False
+        assert budget_rec.dry_run is False
+        assert budget_rec.error is not None
+        assert "PolicyViolation" in budget_rec.error
+        assert "budget" in budget_rec.error
 
 
 def test_subprocess_sandbox_connect_and_host_broker(registry: MCPRegistry, tmp_path: Path) -> None:
