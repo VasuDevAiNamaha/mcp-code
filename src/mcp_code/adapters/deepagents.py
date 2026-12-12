@@ -11,6 +11,8 @@ import asyncio
 import inspect
 import os
 import shlex
+import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from mcp_code.adapters.base import BaseSDKIntegration
@@ -177,13 +179,29 @@ class MCPCodeSandboxBackend(_SandboxBase):
     def _read_virtual_api(self, *, offset: int = 0, limit: int = 2000) -> Any:
         from mcp_code.render import render_registry_api
 
-        rendered = render_registry_api(self._broker.registry)
+        rendered = render_registry_api(self._broker.registry, standalone=True)
         return _render_virtual_read(
             rendered,
             offset=offset,
             limit=limit,
             as_read_result=_is_deepagents_backend(self._inner),
         )
+
+    def _execute_env(self) -> dict[str, str]:
+        env = self._broker.sandbox_env(host_override=self._host_override)
+        if self._host_override is None:
+            resolved = (
+                ("windows" if os.name == "nt" else "posix")
+                if self._shell == "auto"
+                else self._shell
+            )
+            bin_dir = str(Path(sys.executable).parent)
+            if resolved == "windows":
+                env["PATH"] = f"{bin_dir};%PATH%"
+            else:
+                existing = os.environ.get("PATH", "")
+                env["PATH"] = f"{bin_dir}{os.pathsep}{existing}" if existing else bin_dir
+        return env
 
     def execute(
         self,
@@ -192,7 +210,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
         timeout: int | None = None,
         **kwargs: Any,
     ) -> Any:
-        env = self._broker.sandbox_env(host_override=self._host_override)
+        env = self._execute_env()
         wrapped = _prefix_env_command(command, env, shell=self._shell)
         call_kwargs = dict(kwargs)
         if timeout is not None and self._inner_accepts_execute_timeout():
@@ -206,7 +224,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
         timeout: int | None = None,
         **kwargs: Any,
     ) -> Any:
-        env = self._broker.sandbox_env(host_override=self._host_override)
+        env = self._execute_env()
         wrapped = _prefix_env_command(command, env, shell=self._shell)
         inner_aexecute = getattr(self._inner, "aexecute", None)
         if inner_aexecute is not None:
@@ -413,14 +431,17 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
         )
 
     def system_prompt(self, base_prompt: str = "") -> str:
-        """Append live rendered Python MCP classes + ``connect()`` guide for DeepAgents."""
-        return self.build_prompt(
-            base_prompt,
-            "Connected MCP servers are available inside your shell/Python sandbox via:\n"
-            "  `from mcp_code import connect, ToolCaller, AgentContext`\n"
-            "  `server = connect('<server_name>')`\n"
-            f"(You can also read `{self.backend_wrapper_cls.virtual_api_path}` at any time.)",
+        """Append live rendered standalone Python MCP classes + ``connect()`` guide."""
+        rendered = self.runner.renderer.render_registry(self.registry, standalone=True)
+        guidance = (
+            "Connected MCP servers are remote services (NOT local files — do NOT search for them "
+            "with `ls` or `glob`). To call them, write a Python script via `write_file` "
+            "(e.g. `/run_mcp.py`) importing `from mcp_code import connect, ToolCaller`, "
+            "call `server = connect('<server_name>')`, and run `python run_mcp.py` via `execute`.\n"
+            f"(Full reference is also available at `{self.backend_wrapper_cls.virtual_api_path}`.)"
         )
+        prefix = f"{base_prompt.strip()}\n\n" if base_prompt.strip() else ""
+        return f"{prefix}{guidance}\n\n```python\n{rendered}\n```"
 
     def tools(self, *, inline_api: bool = True) -> list[Any]:
         """Optional tool-based fallback when DeepAgents uses a non-shell ``StateBackend``."""

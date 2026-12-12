@@ -96,6 +96,18 @@ class ExecutionEnvelope:
                 ]
         if self.control is not None:
             payload["control"] = self.control.to_dict()
+        if (
+            self.ok
+            and self.llm_content is None
+            and not self.stdout
+            and not self.artifacts
+            and not self.state_updates
+            and self.control is None
+        ):
+            payload["hint"] = (
+                "Script succeeded but produced no output. "
+                "Call ctx.return_result(value) or print(...) to return data."
+            )
         return payload
 
     def to_llm_text(self) -> str:
