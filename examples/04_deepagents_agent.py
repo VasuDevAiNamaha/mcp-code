@@ -1,12 +1,12 @@
 """Example 04: LangChain DeepAgents using ``MCPCodeDeepAgent.wrap_backend(...)``.
 
-Demonstrates wrapping DeepAgents' **own** ``SandboxBackendProtocol``
-(``LocalShellBackend``, Docker, Modal, E2B) so the DeepAgent uses its native
-``write_file`` + ``execute`` tools while ``from mcp_code import connect`` inside
-the sandbox seamlessly talks to your host MCP servers with zero secrets.
+Uses **real** ``deepagents.backends.LocalShellBackend`` (falling back to a
+minimal stand-in only when ``deepagents`` is not installed) so the DeepAgent's
+native ``read_file``, ``write_file``, ``execute``, and ``delete`` tools work
+seamlessly with your host MCP servers over :class:`~mcp_code.MCPHostBroker`.
 
 Run:
-    uv run --extra langgraph python examples/04_deepagents_agent.py
+    uv run --extra deepagents python examples/04_deepagents_agent.py
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from mcp_code.adapters import MCPCodeDeepAgent
 
 
 class _LocalShellStandIn:
-    """Drop-in stand-in for ``deepagents.backends.LocalShellBackend``."""
+    """Fallback stand-in when ``deepagents`` is not installed."""
 
     def __init__(self, root_dir: Path) -> None:
         self.root_dir = root_dir
@@ -52,42 +52,55 @@ def main() -> None:
         MCPCodeDeepAgent(
             registry,
             scratch_dir=Path(tmp) / "scratch",
-            policy=PolicyGate(max_calls=20, allow_destructive=False),
+            policy=PolicyGate.safe_default(),
         ) as mcp_da,
     ):
         workspace = Path(tmp)
-        wrapped_backend = mcp_da.wrap_backend(_LocalShellStandIn(workspace))
-
-        # With `deepagents` installed:
-        #   from deepagents import create_deep_agent
-        #   from deepagents.backends import LocalShellBackend
-        #   agent = create_deep_agent(
-        #       model="anthropic:claude-sonnet-4-5",
-        #       backend=mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace")),
-        #       system_prompt=mcp_da.system_prompt("You are an engineering ops assistant."),
-        #   )
-
-        # 1. DeepAgent can read virtual `/mcp/API.py` with zero stub files on disk:
-        print("=== Virtual /mcp/API.py Served by MCPCodeSandboxBackend ===")
-        print(wrapped_backend.read("/mcp/API.py"))
-
-        # 2. DeepAgent writes a normal Python script and runs it via its OWN `execute`:
-        script_path = workspace / "triage.py"
-        script_path.write_text(
+        script_body = (
             "import json\n"
-            "from mcp_code import connect, ToolCaller\n"
+            "from mcp_code import connect\n"
             "atlassian, github = connect('atlassian', 'github')\n"
             "res = atlassian.search_jira_tickets(jql='sprint = 14', priority='High').unwrap()\n"
             "issues = res['issues']\n"
             "prs = github.list_pull_requests(repo='acme/core', state='open').unwrap()\n"
             "missing = [t['key'] for t in issues if not any(t['key'] in p['title'] for p in prs)]\n"
-            "print(json.dumps({'high_priority_without_pr': missing}))\n",
-            encoding="utf-8",
+            "print(json.dumps({'high_priority_without_pr': missing}))\n"
         )
-        out = wrapped_backend.execute(f'"{sys.executable}" "{script_path}"')
-        assert out["exit_code"] == 0, out["stderr"]
-        print("\n=== Output from DeepAgent's Wrapped Shell execute() ===")
-        print(out["stdout"].strip())
+
+        try:
+            from deepagents.backends import LocalShellBackend  # type: ignore[import-not-found]
+            from deepagents.backends.protocol import (  # type: ignore[import-not-found]
+                SandboxBackendProtocol,
+            )
+
+            inner = LocalShellBackend(root_dir=workspace, inherit_env=True)
+            wrapped = mcp_da.wrap_backend(inner)
+            assert isinstance(wrapped, SandboxBackendProtocol)
+
+            # 1. Read virtual /mcp/API.py — returns a real deepagents ReadResult!
+            api_res = wrapped.read("/mcp/API.py")
+            print("=== Virtual /mcp/API.py (Real deepagents ReadResult) ===")
+            print(api_res.file_data["content"])
+
+            # 2. Write & run script through LocalShellBackend.write + execute!
+            write_res = wrapped.write("/triage.py", script_body)
+            assert write_res.error is None, write_res.error
+            exec_res = wrapped.execute(f'"{sys.executable}" triage.py', timeout=30)
+            assert exec_res.exit_code == 0, exec_res.output
+            print("\n=== Output from Real deepagents LocalShellBackend.execute() ===")
+            print(exec_res.output.strip())
+        except ImportError:
+            wrapped = mcp_da.wrap_backend(_LocalShellStandIn(workspace))
+            print("=== Virtual /mcp/API.py (Stand-in Backend) ===")
+            print(wrapped.read("/mcp/API.py"))
+
+            script_path = workspace / "triage.py"
+            script_path.write_text(script_body, encoding="utf-8")
+            out = wrapped.execute(f'"{sys.executable}" "{script_path}"')
+            assert out["exit_code"] == 0, out["stderr"]
+            print("\n=== Output from Wrapped Shell execute() ===")
+            print(out["stdout"].strip())
+
         print(f"Host broker traced {len(mcp_da.trace)} calls from inside the sandbox.")
 
 

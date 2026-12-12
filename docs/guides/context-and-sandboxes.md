@@ -41,7 +41,7 @@ atlassian = connect("atlassian")
 out = scratch_dir / "sprint14.json"
 res = atlassian.save_to_file(out).search_jira_tickets(jql="sprint = 14")
 
-# 1. Off-context file pointer + auto-extracted JSON schema + short preview
+# 1. Off-context file pointer + resolved absolute path + auto-detected MIME type + schema preview
 ctx.register_artifact("sprint14", out, summary="Full Sprint 14 Jira payload")
 
 # 2. Cross-turn state update (LangGraph state / Google ADK session.state)
