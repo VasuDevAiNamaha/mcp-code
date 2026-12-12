@@ -24,24 +24,53 @@ class MCPCodeLangGraph(BaseSDKIntegration):
             )
     """
 
-    def system_prompt(self, base_prompt: str = "") -> str:
-        """Append live rendered Python MCP classes to ``base_prompt``."""
+    def system_prompt(
+        self,
+        base_prompt: str = "",
+        *,
+        include_api: bool | None = None,
+    ) -> str:
+        """Append MCP coding instructions (and Python classes unless already in ``tools()``)."""
         return self.build_prompt(
             base_prompt,
             "You have access to connected MCP servers as Python classes via `run_mcp_code`.\n"
             "Write Python with these pre-bound classes (or `from mcp_code import connect`), "
             "save large outputs to `scratch_dir`, and call `ctx.return_result(...)` with only the "
             "final answer.",
+            include_api=include_api,
         )
 
     def tools(
         self,
         *,
-        inline_api: bool = True,
+        inline_api: bool | None = None,
         return_command: bool = False,
         approval_node: str = "human_review",
     ) -> list[Any]:
-        """Build LangChain/LangGraph tools backed by this integration's sandbox & broker."""
+        """Build LangChain/LangGraph tools backed by this integration's sandbox & broker.
+
+        When ``inline_api`` is omitted (default), returns the single ``run_mcp_code`` tool
+        and automatically avoids duplicating the rendered API if ``system_prompt()`` was
+        already called. Pass ``inline_api=False`` for 3-tool progressive discovery.
+        """
+        if inline_api is None:
+            if self._api_in_system_prompt:
+                return create_langgraph_tools(
+                    self.runner,
+                    inline_api=False,
+                    single_tool=True,
+                    return_command=return_command,
+                    approval_node=approval_node,
+                )
+            self._api_inlined_in_tools = True
+            return create_langgraph_tools(
+                self.runner,
+                inline_api=True,
+                return_command=return_command,
+                approval_node=approval_node,
+            )
+        if inline_api:
+            self._api_inlined_in_tools = True
         return create_langgraph_tools(
             self.runner,
             inline_api=inline_api,
@@ -56,6 +85,7 @@ def create_langgraph_tools(
     return_command: bool = False,
     approval_node: str = "human_review",
     inline_api: bool = False,
+    single_tool: bool = False,
 ) -> list[Any]:
     """Build LangChain/LangGraph tools backed by ``runner``."""
     try:
@@ -123,7 +153,7 @@ def create_langgraph_tools(
             description=exec_description,
             response_format="content_and_artifact",
         )
-        return [exec_tool] if inline_api else [list_tool, inspect_tool, exec_tool]
+        return [exec_tool] if (inline_api or single_tool) else [list_tool, inspect_tool, exec_tool]
 
     from langchain_core.messages import ToolMessage
     from langchain_core.tools import InjectedToolCallId, tool
@@ -151,4 +181,4 @@ def create_langgraph_tools(
         return Command(update=update)
 
     cmd_tool = tool("run_mcp_code", description=exec_description)(run_mcp_code_cmd)
-    return [cmd_tool] if inline_api else [list_tool, inspect_tool, cmd_tool]
+    return [cmd_tool] if (inline_api or single_tool) else [list_tool, inspect_tool, cmd_tool]

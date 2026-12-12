@@ -43,17 +43,30 @@ class MCPCodeADK(BaseSDKIntegration):
             )
     """
 
-    def instruction(self, base_instruction: str = "") -> str:
-        """Append live rendered Python MCP classes to an ADK ``LlmAgent`` instruction."""
+    def instruction(
+        self,
+        base_instruction: str = "",
+        *,
+        include_api: bool | None = None,
+    ) -> str:
+        """Append MCP coding instructions (and Python classes unless already in ``tools()``)."""
         return self.build_prompt(
             base_instruction,
             "Write Python code blocks using the pre-bound MCP connector classes below "
             "(or `from mcp_code import connect`). Call `ctx.return_result(...)` for the final "
             "answer and `ctx.register_artifact(name, path)` for large files.",
+            include_api=include_api,
         )
 
-    def tools(self, *, inline_api: bool = True) -> list[Callable[..., Any]]:
+    def tools(self, *, inline_api: bool | None = None) -> list[Callable[..., Any]]:
         """Return ADK-compatible async tool functions backed by this integration."""
+        if inline_api is None:
+            if self._api_in_system_prompt:
+                return create_adk_tools(self.runner, inline_api=False, single_tool=True)
+            self._api_inlined_in_tools = True
+            return create_adk_tools(self.runner, inline_api=True)
+        if inline_api:
+            self._api_inlined_in_tools = True
         return create_adk_tools(self.runner, inline_api=inline_api)
 
     def code_executor(self) -> Any:
@@ -122,6 +135,7 @@ def create_adk_tools(
     runner: ScriptRunner,
     *,
     inline_api: bool = False,
+    single_tool: bool = False,
 ) -> list[Callable[..., Any]]:
     """Return Google ADK-compatible tool functions backed by ``runner``."""
 
@@ -178,6 +192,8 @@ def create_adk_tools(
             "Run Python code with connected MCP classes, ToolCaller, and ctx pre-bound.\n\n"
             f"Connected MCP Python API:\n```python\n{runner.render_api()}\n```"
         )
+        return [run_mcp_code]
+    if single_tool:
         return [run_mcp_code]
     return [list_mcp_connectors, inspect_mcp_connector, run_mcp_code]
 

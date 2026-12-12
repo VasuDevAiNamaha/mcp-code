@@ -6,12 +6,16 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Generic
+
+from typing_extensions import TypeVar
 
 from mcp_code.errors import ToolCallError
 
 if TYPE_CHECKING:
     from mcp_types import CallToolResult, Tool
+
+T = TypeVar("T", default=Any)
 
 __all__ = ["CallRequest", "ToolCallRecord", "ToolResult", "ToolSpec", "to_snake"]
 
@@ -133,22 +137,23 @@ def _is_wrapped_result(structured: Any, output_schema: Mapping[str, Any] | None)
 
 
 @dataclass(frozen=True)
-class ToolResult:
+class ToolResult(Generic[T]):
     """Normalised result of a tool call.
 
     ``data`` is the most useful Python value available:
 
     1. the structured content (unwrapped from ``{"result": ...}`` when the
-       server wrapped a scalar/list return),
+       server wrapped a scalar/list return per MCP ``outputSchema`` rules),
     2. otherwise the text content parsed as JSON when it *is* JSON (many
        real-world MCP servers return JSON inside ``TextContent``),
-    3. otherwise the plain text.
+    3. otherwise the plain text (or resource links when only resource links
+       were returned).
     """
 
     server: str
     tool: str
     ok: bool
-    data: Any = None
+    data: T = None  # type: ignore[assignment]
     text: str = ""
     error: str | None = None
     duration_ms: float = 0.0
@@ -164,30 +169,84 @@ class ToolResult:
         *,
         output_schema: Mapping[str, Any] | None = None,
         duration_ms: float = 0.0,
-    ) -> ToolResult:
-        from mcp_types import EmbeddedResource, TextContent, TextResourceContents
+    ) -> ToolResult[Any]:
+        from mcp_types import (
+            AudioContent,
+            BlobResourceContents,
+            EmbeddedResource,
+            ImageContent,
+            ResourceLink,
+            TextContent,
+            TextResourceContents,
+        )
 
         texts: list[str] = []
+        resources: list[dict[str, Any]] = []
+        attachments: list[dict[str, Any]] = []
+
         for block in result.content:
             if isinstance(block, TextContent):
                 texts.append(block.text)
-            elif isinstance(block, EmbeddedResource) and isinstance(
-                block.resource, TextResourceContents
-            ):
-                texts.append(block.resource.text)
+            elif isinstance(block, EmbeddedResource):
+                if isinstance(block.resource, TextResourceContents):
+                    texts.append(block.resource.text)
+                elif isinstance(block.resource, BlobResourceContents):
+                    attachments.append(
+                        {
+                            "type": "blob",
+                            "uri": str(block.resource.uri),
+                            "mime_type": block.resource.mime_type or "application/octet-stream",
+                            "size_bytes": len(block.resource.blob),
+                        }
+                    )
+            elif isinstance(block, ResourceLink):
+                resources.append(
+                    {
+                        "uri": str(block.uri),
+                        "name": block.name,
+                        "mime_type": block.mime_type,
+                        "description": block.description,
+                    }
+                )
+            elif isinstance(block, ImageContent):
+                attachments.append(
+                    {
+                        "type": "image",
+                        "mime_type": block.mime_type,
+                        "size_bytes": len(block.data),
+                    }
+                )
+            elif isinstance(block, AudioContent):
+                attachments.append(
+                    {
+                        "type": "audio",
+                        "mime_type": block.mime_type,
+                        "size_bytes": len(block.data),
+                    }
+                )
+
         text = "\n".join(texts)
+        meta: dict[str, Any] = {}
+        if resources:
+            meta["resources"] = resources
+        if attachments:
+            meta["attachments"] = attachments
 
         structured = result.structured_content
         if structured is not None:
-            data = (
+            data: Any = (
                 structured["result"]
                 if _is_wrapped_result(structured, output_schema)
                 else structured
             )
-        else:
+        elif text:
             data = _maybe_json(text)
+        elif resources:
+            data = resources
+        else:
+            data = ""
 
-        return cls(
+        return ToolResult(
             server=server,
             tool=tool,
             ok=not result.is_error,
@@ -195,14 +254,15 @@ class ToolResult:
             text=text,
             error=(text or "tool returned an error") if result.is_error else None,
             duration_ms=duration_ms,
+            meta=meta,
             raw=result,
         )
 
     @classmethod
     def failure(
         cls, server: str, tool: str, error: str | BaseException, *, duration_ms: float = 0.0
-    ) -> ToolResult:
-        return cls(
+    ) -> ToolResult[Any]:
+        return ToolResult(
             server=server,
             tool=tool,
             ok=False,
@@ -210,16 +270,16 @@ class ToolResult:
             duration_ms=duration_ms,
         )
 
-    def unwrap(self) -> Any:
+    def unwrap(self) -> T:
         """Return ``data`` or raise :class:`~mcp_code.errors.ToolCallError`."""
         if not self.ok:
             raise ToolCallError(f"{self.server}.{self.tool} failed: {self.error}", self)
         return self.data
 
-    def with_data(self, data: Any) -> ToolResult:
+    def with_data(self, data: Any) -> ToolResult[Any]:
         return replace(self, data=data)
 
-    def with_meta(self, **meta: Any) -> ToolResult:
+    def with_meta(self, **meta: Any) -> ToolResult[T]:
         return replace(self, meta={**self.meta, **meta})
 
     def to_dict(self) -> dict[str, Any]:

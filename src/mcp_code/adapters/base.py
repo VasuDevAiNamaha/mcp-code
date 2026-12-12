@@ -12,7 +12,7 @@ from typing import Any
 from typing_extensions import Self
 
 from mcp_code.envelope import ContextBudgetGuard, ExecutionEnvelope
-from mcp_code.middleware import Middleware, PolicyGate
+from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
 from mcp_code.runner import ScriptRunner
@@ -51,6 +51,7 @@ class BaseSDKIntegration:
         sandbox: Sandbox | None = None,
         scratch_dir: str | Path | None = None,
         policy: PolicyGate | None = None,
+        cache: CacheMiddleware | bool = True,
         guard: ContextBudgetGuard | None = None,
         renderer: PythonClassRenderer | None = None,
         extra_middlewares: Sequence[Middleware] = (),
@@ -60,6 +61,8 @@ class BaseSDKIntegration:
     ) -> None:
         self.registry = registry
         self._owns_registry = owns_registry
+        self._api_inlined_in_tools = False
+        self._api_in_system_prompt = False
         self._registry_finalizer: weakref.finalize[Any, Any] | None = (
             weakref.finalize(self, registry.close) if owns_registry else None
         )
@@ -68,6 +71,7 @@ class BaseSDKIntegration:
             sandbox=sandbox if sandbox is not None else self.default_sandbox(),
             scratch_dir=scratch_dir,
             policy=policy if policy is not None else self.default_policy(),
+            cache=cache,
             guard=guard,
             renderer=renderer,
             extra_middlewares=extra_middlewares,
@@ -93,6 +97,7 @@ class BaseSDKIntegration:
         sandbox: Sandbox | None = None,
         scratch_dir: str | Path | None = None,
         policy: PolicyGate | None = None,
+        cache: CacheMiddleware | bool = True,
         max_context_chars: int = 16_000,
         timeout_seconds: float = 30.0,
     ) -> Self:
@@ -103,6 +108,7 @@ class BaseSDKIntegration:
             sandbox=sandbox,
             scratch_dir=scratch_dir,
             policy=policy,
+            cache=cache,
             max_context_chars=max_context_chars,
             timeout_seconds=timeout_seconds,
             owns_registry=True,
@@ -152,8 +158,19 @@ class BaseSDKIntegration:
         """Execute a Python snippet directly through this integration's runner."""
         return self.runner.run(code)
 
-    def build_prompt(self, base: str, header: str) -> str:
-        """Helper for subclasses to compose base instructions with live Python classes."""
-        api = self.render_api()
-        block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}\n\n```python\n{api}\n```"
+    def build_prompt(
+        self,
+        base: str,
+        header: str,
+        *,
+        include_api: bool | None = None,
+    ) -> str:
+        """Compose base instructions with live Python classes (deduplicating when in tools)."""
+        should_include = (not self._api_inlined_in_tools) if include_api is None else include_api
+        if should_include:
+            self._api_in_system_prompt = True
+            api = self.render_api()
+            block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}\n\n```python\n{api}\n```"
+        else:
+            block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}"
         return f"{base.rstrip()}\n\n{block}" if base.strip() else block

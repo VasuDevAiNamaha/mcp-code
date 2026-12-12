@@ -19,6 +19,7 @@ import inspect
 import json
 import time
 from abc import ABC, abstractmethod
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +30,7 @@ from mcp_code.types import CallRequest, ToolCallRecord, ToolResult
 
 __all__ = [
     "BaseMiddleware",
+    "CacheMiddleware",
     "CallNext",
     "DryRun",
     "FileSink",
@@ -217,6 +219,82 @@ class DryRun:
             data={"dry_run": True, "tool": request.tool, "arguments": dict(request.arguments)},
             meta={"dry_run": True},
         )
+
+
+class CacheMiddleware:
+    """In-memory LRU + TTL cache for read-only MCP tool calls.
+
+    Designed for host-side ``MCPHostBroker`` sessions so multi-turn agent scripts
+    do not redundantly re-fetch large read-only payloads (e.g. multi-MB logs or
+    database schemas) across fresh sandbox subprocess invocations.
+
+    * Only caches successful (``result.ok``) responses.
+    * When ``read_only_only=True`` (default), only tools annotated
+      ``readOnlyHint=True`` are cached.
+    * When ``invalidate_on_write=True`` (default), any non-read-only call to a
+      server automatically invalidates cached entries for that server.
+    """
+
+    def __init__(
+        self,
+        *,
+        ttl_seconds: float | None = 300.0,
+        max_entries: int = 128,
+        read_only_only: bool = True,
+        invalidate_on_write: bool = True,
+    ) -> None:
+        self.ttl_seconds = ttl_seconds
+        self.max_entries = max(1, max_entries)
+        self.read_only_only = read_only_only
+        self.invalidate_on_write = invalidate_on_write
+        self._store: OrderedDict[tuple[str, str, str], tuple[float, ToolResult]] = OrderedDict()
+        self._lock = asyncio.Lock()
+        self.hits = 0
+        self.misses = 0
+
+    def _make_key(self, request: CallRequest) -> tuple[str, str, str]:
+        args_key = json.dumps(dict(request.arguments), sort_keys=True, default=str)
+        return (request.server, request.tool, args_key)
+
+    def clear(self, *, server: str | None = None) -> None:
+        if server is None:
+            self._store.clear()
+            return
+        for key in [k for k in self._store if k[0] == server]:
+            self._store.pop(key, None)
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        is_read_only = bool(request.spec is not None and request.spec.read_only)
+        if not is_read_only:
+            result = await call_next(request)
+            if self.invalidate_on_write:
+                async with self._lock:
+                    self.clear(server=request.server)
+            if self.read_only_only:
+                return result
+        key = self._make_key(request)
+        now = time.monotonic()
+
+        if is_read_only or not self.read_only_only:
+            async with self._lock:
+                entry = self._store.get(key)
+                if entry is not None:
+                    ts, cached_res = entry
+                    if self.ttl_seconds is None or (now - ts) <= self.ttl_seconds:
+                        self._store.move_to_end(key)
+                        self.hits += 1
+                        return cached_res.with_meta(cached=True)
+                    self._store.pop(key, None)
+                self.misses += 1
+
+        result = await call_next(request)
+        if result.ok and (is_read_only or not self.read_only_only):
+            async with self._lock:
+                self._store[key] = (time.monotonic(), result)
+                self._store.move_to_end(key)
+                while len(self._store) > self.max_entries:
+                    self._store.popitem(last=False)
+        return result
 
 
 class PolicyGate:

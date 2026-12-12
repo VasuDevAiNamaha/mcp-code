@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -109,6 +110,34 @@ def _render_virtual_read(
     return _DeepAgentsReadResult(file_data=file_data)
 
 
+_LEADING_SLASH_TOKEN = re.compile(r'(?P<pre>(?:^|[\s"\'=]))/(?P<rel>[A-Za-z0-9_.\-/]+)')
+
+
+def _normalize_windows_virtual_paths(command: str, workspace_root: Path | None) -> str:
+    """Rewrite virtual ``/file.py`` tokens to relative ``file.py`` when they exist in workspace.
+
+    DeepAgents' ``LocalShellBackend(virtual_mode=True)`` writes virtual paths such as
+    ``/analyze.py`` or ``/tmp/run.py`` under ``root_dir``. On Windows, ``cmd.exe``
+    interprets ``python /analyze.py`` as ``C:\\analyze.py`` (``Errno 2``). Only tokens
+    whose relative path actually exists inside ``workspace_root`` are rewritten, leaving
+    Windows flags (``/c``, ``/s``) and URLs untouched.
+    """
+    if workspace_root is None:
+        return command
+
+    def _replace(match: re.Match[str]) -> str:
+        pre = match.group("pre")
+        rel = match.group("rel")
+        if not rel or rel.startswith("/"):
+            return match.group(0)
+        candidate = workspace_root / Path(rel)
+        if candidate.exists():
+            return f"{pre}{rel}"
+        return match.group(0)
+
+    return _LEADING_SLASH_TOKEN.sub(_replace, command)
+
+
 def _prefix_env_command(command: str, env: dict[str, str], *, shell: str = "auto") -> str:
     """Prefix ``command`` with zero-secret bridge env vars for POSIX or Windows shells."""
     if not env:
@@ -203,6 +232,24 @@ class MCPCodeSandboxBackend(_SandboxBase):
                 env["PATH"] = f"{bin_dir}{os.pathsep}{existing}" if existing else bin_dir
         return env
 
+    def _workspace_root(self) -> Path | None:
+        for attr in ("cwd", "root_dir"):
+            val = getattr(self._inner, attr, None)
+            if isinstance(val, (str, Path)):
+                return Path(val)
+        return None
+
+    def _prepare_command(self, command: str) -> str:
+        resolved = (
+            ("windows" if os.name == "nt" else "posix") if self._shell == "auto" else self._shell
+        )
+        normalized = (
+            _normalize_windows_virtual_paths(command, self._workspace_root())
+            if resolved == "windows" and self._host_override is None
+            else command
+        )
+        return _prefix_env_command(normalized, self._execute_env(), shell=self._shell)
+
     def execute(
         self,
         command: str,
@@ -210,8 +257,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
         timeout: int | None = None,
         **kwargs: Any,
     ) -> Any:
-        env = self._execute_env()
-        wrapped = _prefix_env_command(command, env, shell=self._shell)
+        wrapped = self._prepare_command(command)
         call_kwargs = dict(kwargs)
         if timeout is not None and self._inner_accepts_execute_timeout():
             call_kwargs["timeout"] = timeout
@@ -224,8 +270,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
         timeout: int | None = None,
         **kwargs: Any,
     ) -> Any:
-        env = self._execute_env()
-        wrapped = _prefix_env_command(command, env, shell=self._shell)
+        wrapped = self._prepare_command(command)
         inner_aexecute = getattr(self._inner, "aexecute", None)
         if inner_aexecute is not None:
             call_kwargs = dict(kwargs)
