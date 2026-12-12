@@ -73,7 +73,7 @@ class MCPCodeADK(BaseSDKIntegration):
             stderr = env.stderr
 
             try:
-                from google.adk.code_executors.code_execution_utils import (  # type: ignore[import-not-found]
+                from google.adk.code_executors.code_execution_utils import (
                     CodeExecutionResult,
                     File,
                 )
@@ -94,7 +94,7 @@ class MCPCodeADK(BaseSDKIntegration):
                 )
 
         try:
-            from google.adk.code_executors import BaseCodeExecutor  # type: ignore[import-not-found]
+            from google.adk.code_executors import BaseCodeExecutor
 
             class MCPADKCodeExecutor(BaseCodeExecutor):  # type: ignore[misc]
                 def execute_code(
@@ -148,9 +148,7 @@ def create_adk_tools(
                         continue
                     part: Any = data_bytes
                     try:
-                        from google.genai import (  # type: ignore[import-not-found]
-                            types as genai_types,
-                        )
+                        from google.genai import types as genai_types
 
                         part = genai_types.Part.from_bytes(data=data_bytes, mime_type=art.mime_type)
                     except ImportError:

@@ -129,7 +129,6 @@ def create_langgraph_tools(
     from langchain_core.tools import InjectedToolCallId, tool
     from langgraph.types import Command
 
-    @tool("run_mcp_code", description=exec_description)
     def run_mcp_code_cmd(
         code: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
@@ -151,4 +150,5 @@ def create_langgraph_tools(
                 return Command(goto=target, update=update)
         return Command(update=update)
 
-    return [run_mcp_code_cmd] if inline_api else [list_tool, inspect_tool, run_mcp_code_cmd]
+    cmd_tool = tool("run_mcp_code", description=exec_description)(run_mcp_code_cmd)
+    return [cmd_tool] if inline_api else [list_tool, inspect_tool, cmd_tool]
