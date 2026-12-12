@@ -1,30 +1,30 @@
 # `mcp-code`
 
-<img src="assets/mcp-code-logo.svg" alt="mcp-code" width="340" />
+<img src="assets/mcp-code-icon.svg" alt="mcp-code" width="76" height="76" />
 
 **Call any Model Context Protocol (MCP) server directly from Python — cut agent tokens up to 99.8% at scale with zero secrets in the sandbox.**
 
-Built on the official [`mcp>=2.3`](https://github.com/modelcontextprotocol/python-sdk) Python SDK, `mcp-code` gives code-writing AI agents and developers a typed Python interface over any `stdio` or Streamable HTTP MCP server, with host-side auth, caching, policy guardrails, and native adapters for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**.
+Built on the official [`mcp>=2.3`](https://github.com/modelcontextprotocol/python-sdk) Python SDK, `mcp-code` turns any `stdio` or Streamable HTTP MCP server into a typed Python interface with host-side authentication, read caching, policy guardrails, and native adapters for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**.
 
 ---
 
-## Why `mcp-code`? Measured Results at Scale
+## Performance at Scale
 
-Raw MCP tools — even paired with a separate `run_python` sandbox — still push every SQL row, API page, and log file through the LLM context window. When sandboxed Python calls MCP servers directly through `mcp-code`'s host broker (`S1` Small → `S5` XXL: 17 MB SQLite + 12-page OAuth API + 2.30 MB JSONL):
+Standard MCP tool calling — even alongside a separate `run_python` sandbox — pushes every database row, API page, and log file through the LLM context window. When sandboxed Python calls MCP servers directly through `mcp-code`'s host broker:
 
-| Workload Scale | Raw MCP + Separate Python (`mcp_plus_code`) | **`mcp-code`** (Python Calls MCP via Broker) | Impact |
+| Workload | Raw MCP + Separate Python | **`mcp-code`** (Python → Broker → MCP) | Token Reduction |
 | :--- | ---: | ---: | :--- |
-| **S2 — Medium** (758 rows → p95/p99, stddev, Pearson *r*) | `116,459` tok · 9 turns · 46.6s | **`18,448` tok** · **4 turns** · **31.6s** | **-84.2% tokens (6.3× fewer)** |
-| **S3 — Large** (12-page OAuth API × 80K SQLite join) | `1,274,999` tok · 9 turns · 107.4s | **`25,365` tok** · **4 turns** · **31.3s** | **-98.0% tokens (50.3× fewer)** |
-| **S4 — XL** (2.30 MB / 12K JSONL × 115K SQLite join) | `9,105,436` tok\* · 10 turns · 122.4s | **`14,210` tok** · **3 turns** · **41.9s** | **-99.84% tokens (640.8× fewer)** |
-| **S5 — XXL** (3 MCPs + 6 guarded OAuth writes + safety) | `34,789` tok · 8 turns · 31.6s | **`22,686` tok** · **5 turns** · 34.8s | **-34.8% tokens (1.5× fewer)** |
-| **All 5 Scale Tiers (`S1`–`S5`)** | `10,538,711` tok · 39 turns · `344.6s` | **`91,758` tok · 19 turns · `170.8s`** | **-99.13% tokens (114.9× fewer) · 2.02× faster** |
+| **Statistical analytics** *(758 rows → percentiles & correlation)* | `116,459` tok · 46.6s | **`18,448` tok** · **31.6s** | **-84.2% (6.3× fewer)** |
+| **Paginated OAuth API + SQL join** *(12 pages × 80K rows)* | `1,274,999` tok · 107.4s | **`25,365` tok** · **31.3s** | **-98.0% (50.3× fewer)** |
+| **Large log stream + SQL join** *(2.3 MB / 12K JSONL lines)* | `9,105,436` tok · 122.4s | **`14,210` tok** · **41.9s** | **-99.84% (640.8× fewer)** |
+| **Multi-server risk workflow** *(3 MCPs + 6 guarded OAuth writes)* | `34,789` tok · 31.6s | **`22,686` tok** · 34.8s | **-34.8% (1.5× fewer)** |
+| **Total (all 5 workloads incl. 1 KB SQL control)** | `10,538,711` tok · `344.6s` | **`91,758` tok · `170.8s`** | **-99.13% (114.9× fewer) · 2.02× faster** |
 
-> *Honest break-even:* For tiny single-call lookups (`S1`, ~1 KB), raw MCP is slightly lighter (`7,028` vs. `11,049` tokens). As soon as an agent paginates, joins servers, computes statistics, or filters logs/JSON, `mcp-code` keeps context flat (~11K–25K tokens) regardless of payload size. See the full [Benchmarks & Scaling Guide](guides/benchmarks.md).
+> *Break-even:* For tiny single-call lookups (< 2 KB), direct MCP is slightly lighter (`7,028` vs. `11,049` tokens). For pagination, cross-server joins, statistics, or multi-MB streams, `mcp-code` keeps context flat (~14K–25K tokens). See [Scaling Benchmarks](guides/benchmarks.md).
 
 ---
 
-## Core Architecture (Zero-Secret Two-Hop Bridge)
+## Core Architecture
 
 ```mermaid
 flowchart LR
@@ -52,26 +52,15 @@ flowchart LR
 
 ---
 
-## What Makes `mcp-code` Different
+## Core Capabilities
 
-- **Zero Context Explosion at Scale** — Filter 12,000-line logs, paginate 12 API pages, join 115K SQL rows, and run `statistics`/`numpy`/`collections.Counter` in Python before returning a tiny verified JSON summary to the LLM (**98.6% average raw-to-LLM compression**).
-- **Zero-Secret Host-Side Auth** — Full support for static Bearer headers, `mcp.client.auth.OAuthClientProvider` (OAuth 2.1 + PKCE + auto-refresh), custom `httpx2.Auth`, and host-isolated `stdio` env vars. Sandboxed scripts **never** see tokens or `mcp.json`.
-- **MCP 2.3 Typed `ToolResult[T]` Discovery** — Live introspection unwraps MCP 2.3 `outputSchema` into concrete `ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`, and field shapes right inside rendered Python classes — eliminating wasted Turn-1 schema guessing.
-- **Host-Side Caching & Policy Rails** — Built-in `CacheMiddleware` deduplicates repeated read-only calls across agent turns (and auto-invalidates on writes), while `PolicyGate` enforces call/write budgets and blocks `[DESTRUCTIVE]` tools on the host.
-- **Drop-In Agent Framework Adapters** — First-class integrations for **LangGraph / LangChain**, **LangChain DeepAgents**, **Google ADK**, and **CrewAI**, with automatic prompt API deduplication.
-
----
-
-## Common Use Cases
-
-| Use Case | How `mcp-code` Helps |
-| :--- | :--- |
-| **Data & BI Agents (SQL + Python Stats)** | Pull hundreds or thousands of rows via SQL/warehouse MCPs and compute exact percentiles, standard deviations, regressions, or charts in Python without stuffing rows into LLM tokens. |
-| **Multi-Server Ops & Incident Triage** | Join paginated Jira/Linear tickets, GitHub PRs, and multi-megabyte log streams inside a single Python script in 1–2 LLM turns. |
-| **Authenticated Enterprise Actions** | Give agents access to OAuth-protected Stripe/Payments/CRM/GitHub MCPs with strict host-side `PolicyGate` write caps and zero credential exposure to generated code. |
-| **Human-Authored Automation Scripts** | Use `MCPRegistry`, `Connector`, and fluent `ToolCaller` chains (`.retry()`, `.parallel()`, `.paginate()`, `.save_to_file()`, `.dry_run()`) to script any MCP server cleanly without an LLM. |
+- **Zero Context Explosion** — Filter 12,000-line logs, paginate APIs, join SQL warehouses, and run Python statistics before returning a compact JSON summary (**98.6% average raw-to-LLM payload compression**).
+- **Zero-Secret Host Authentication** — Supports static Bearer headers, `OAuthClientProvider` (OAuth 2.1 + PKCE + auto-refresh), custom `httpx2.Auth`, and host-isolated `stdio` env vars. Sandboxed scripts never see credentials.
+- **Typed MCP 2.3 Discovery (`ToolResult[T]`)** — Introspects live server schemas into typed Python methods (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`, nested field keys) so agents write working code on the first turn.
+- **Composable Middleware & Caching** — Built-in `CacheMiddleware` (LRU + TTL with write invalidation), `PolicyGate` budgets & destructive blocks, `Trace` audit logs, `Retry`, `FileSink`, `Transform`, and `DryRun`.
+- **Native Agent Framework Adapters** — First-class integrations for **LangGraph / LangChain**, **DeepAgents**, **Google ADK**, and **CrewAI**.
 
 [Get Started →](getting-started.md){ .md-button .md-button--primary }
-[View Benchmarks →](guides/benchmarks.md){ .md-button }
-[Authentication Architecture →](guides/authentication.md){ .md-button }
-[Best Practices →](guides/best-practices.md){ .md-button }
+[Middleware & Caching →](guides/middleware.md){ .md-button }
+[Authentication →](guides/authentication.md){ .md-button }
+[Scaling Benchmarks →](guides/benchmarks.md){ .md-button }

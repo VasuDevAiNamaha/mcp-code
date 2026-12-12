@@ -1,6 +1,6 @@
 # `mcp-code` Examples
 
-Examples `01`–`06` and `08` run out-of-the-box with **no API keys** and **no static stub files**. Example `07` and [`scale_benchmark/`](scale_benchmark/README.md) connect a **live OpenRouter LLM** (free tier supported).
+Examples `01`–`06`, `08`, and `09` run out of the box with **no external API keys**. Example `07` and [`scale_benchmark/`](scale_benchmark/README.md) connect a **live OpenRouter LLM** (free tier supported).
 
 | Example | What It Demonstrates | Command |
 | :--- | :--- | :--- |
@@ -11,5 +11,6 @@ Examples `01`–`06` and `08` run out-of-the-box with **no API keys** and **no s
 | [`05_crewai_agent.py`](05_crewai_agent.py) | **`MCPCodeCrewAI`** (`BaseTool` + `SubprocessSandbox` / `DockerSandbox`) | `uv run python examples/05_crewai_agent.py` |
 | [`06_live_deepwiki_and_stdio.py`](06_live_deepwiki_and_stdio.py) | **LIVE** public DeepWiki HTTP MCP + local stdio MCP across SubprocessSandbox, DeepAgents, ADK, and LangGraph | `uv run --extra langgraph python examples/06_live_deepwiki_and_stdio.py` |
 | [`07_real_llm_openrouter.py`](07_real_llm_openrouter.py) | **LIVE Real-LLM** LangGraph agent via OpenRouter (`OR_API`) orchestrating DeepWiki HTTP + local stdio MCP | `uv run --extra langgraph python examples/07_real_llm_openrouter.py` |
-| [`08_authenticated_mcp_oauth.py`](08_authenticated_mcp_oauth.py) | **Zero-Secret Host Auth Proof:** calls an OAuth-protected MCP from `SubprocessSandbox` while verifying `OAUTH_ACCESS_TOKEN` never enters the sandbox + `CacheMiddleware` hit stats | `uv run python examples/08_authenticated_mcp_oauth.py` |
-| [`scale_benchmark/`](scale_benchmark/README.md) | **At-Scale Benchmark Suite (`S1`–`S5`):** 17 MB SQLite (115K rows) + 12-page OAuth API + 2.30 MB JSONL comparing `direct_mcp`, `mcp_plus_code`, and `mcp_code` + compiled JSON results | `cd examples/scale_benchmark && uv sync && uv run python run_scale_benchmark.py` |
+| [`08_authenticated_mcp_oauth.py`](08_authenticated_mcp_oauth.py) | **Zero-Secret Host Auth Proof:** calls an OAuth-protected MCP from `SubprocessSandbox` while verifying credentials never enter the sandbox | `uv run python examples/08_authenticated_mcp_oauth.py` |
+| [`09_middleware_and_caching.py`](09_middleware_and_caching.py) | **Middleware & Caching Suite:** live verification of `CacheMiddleware` (LRU+TTL & write invalidation), `Retry`, `Transform`, `FileSink`, `DryRun`, custom `PolicyGate`, `Trace`, and custom `BaseMiddleware` on `MCPHostBroker` | `uv run python examples/09_middleware_and_caching.py` |
+| [`scale_benchmark/`](scale_benchmark/README.md) | **Reproducible Scaling Benchmark Suite:** 17 MB SQLite (115K rows) + 12-page OAuth API + 2.3 MB JSONL + compiled JSON results | `cd examples/scale_benchmark && uv sync && uv run python run_scale_benchmark.py` |
