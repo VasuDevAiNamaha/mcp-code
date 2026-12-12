@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-13
+
+Agent ergonomics release informed by live A/B benchmarking with `openai/gpt-4o-mini` across LangChain `create_agent` and LangChain DeepAgents.
+
+### Added
+- **REPL-Style Last-Expression Capture (`sandbox.py`):** `exec_script_source()` automatically captures the final top-level bare expression in agent scripts (auto-unwrapping `ToolResult` values) whenever `ctx.return_result(...)` was not called and `stdout` is empty — preventing silent retry loops when models emit one-line expressions like `deepwiki.ask_wiki_question(...)`.
+- **Actionable Empty-Output Hint (`envelope.py`):** `ExecutionEnvelope.to_llm_dict()` now emits a clear `hint` when a script succeeds with no output, artifacts, or state updates.
+- **Standalone Renderer Mode (`render.py`):** `PythonClassRenderer` (`render_connector`, `render_registry`, `render_connector_class`, `render_registry_api`) now accepts `standalone=True` to render accurate `from mcp_code import connect` signatures for standalone `.py` scripts.
+
+### Fixed
+- **DeepAgents `/mcp/API.py`, Prompt & Python `PATH` (`adapters/deepagents.py`):** `MCPCodeSandboxBackend` now renders `/mcp/API.py` and `MCPCodeDeepAgent.system_prompt()` with `standalone=True` (eliminating misleading pre-bound wording), clarifies that remote MCP servers are not local files, and prepends the active Python environment's `bin`/`Scripts` directory to `PATH` for local shell execution.
+
 ## [0.1.1] - 2026-12-12
 
 Battle-tested release incorporating fixes discovered during live real-LLM evaluation
@@ -37,6 +49,7 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VasuDevAiNamaha/mcp-code/releases/tag/v0.1.0

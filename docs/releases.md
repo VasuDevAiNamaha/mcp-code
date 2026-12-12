@@ -1,5 +1,15 @@
 # Releases
 
+## `v0.1.2` — 2026-12-13
+
+Agent ergonomics release driven by live A/B benchmarking with `openai/gpt-4o-mini` across LangChain `create_agent` and LangChain DeepAgents.
+
+- **REPL-Style Last-Expression Capture:** `exec_script_source()` automatically captures and unwraps trailing bare expressions (including `ToolResult`) when `ctx.return_result(...)` and `print(...)` are omitted.
+- **Actionable Empty-Output Hint:** `ExecutionEnvelope` returns a clear hint if a script succeeds without emitting output, artifacts, or state updates.
+- **DeepAgents Standalone API & `PATH` Support:** `/mcp/API.py` and `MCPCodeDeepAgent.system_prompt()` use `standalone=True` (`from mcp_code import connect`), clarify remote MCP usage vs. local files, and prepend the active Python environment to `PATH` for local shell runs.
+
+---
+
 ## `v0.1.1` — 2026-12-12
 
 Hardening release driven by live real-LLM evaluation across LangChain `create_agent`, DeepAgents `0.7`, public DeepWiki HTTP MCP, and local stdio MCP.

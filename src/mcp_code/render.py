@@ -35,6 +35,20 @@ _RUNTIME_HELPERS_DOC = """\
 """
 
 
+_STANDALONE_HELPERS_DOC = """\
+# Standalone script usage (import & connect inside your .py file):
+#   from mcp_code import connect, ToolCaller
+#   <connector> = connect("<server_name>")
+#
+# Composable helpers available on every connector and via ToolCaller:
+#   <connector>.dry_run().<method>(...)  # preview mutation before calling
+#   <connector>.retry(attempts=3).transform(fn).<method>(...)
+#   <connector>.save_to_file(path, format="json"|"jsonl"|"text", append=False)
+#   ToolCaller(<connector>, [(tool, args), ...]).parallel(max_concurrency=5)
+#   <connector>.paginate(tool, args, cursor_param="cursor", cursor_path="next_cursor")
+"""
+
+
 def _pascal_case(name: str) -> str:
     parts = [p for p in to_snake(name).split("_") if p]
     return "".join(p.title() for p in parts) or "Connector"
@@ -64,6 +78,7 @@ class PythonClassRenderer:
     max_enum_values: int = 8
     max_return_fields: int = 16
     helpers_footer: str = _RUNTIME_HELPERS_DOC
+    standalone_helpers_footer: str = _STANDALONE_HELPERS_DOC
 
     def render_type(self, schema: Any, defs: Mapping[str, Any]) -> str:
         """Convert one JSON Schema node into a compact Python type annotation."""
@@ -179,17 +194,30 @@ class PythonClassRenderer:
         tools: Sequence[ToolSpec],
         *,
         include_helpers: bool = True,
+        standalone: bool = False,
     ) -> str:
         """Render one connected MCP server's tools as a live Python class definition."""
         cls_name = _pascal_case(name)
-        lines = [
-            f"class {cls_name}:",
-            (
+        if standalone:
+            cls_doc = (
+                f'    """Connected MCP server {name!r} — instantiate via '
+                f'`{name} = connect({name!r})`."""'
+            )
+            binding_line = (
+                f"{name}: {cls_name} = connect({name!r})  # Call .unwrap() on ToolResult for data"
+            )
+        else:
+            cls_doc = (
                 f'    """Connected MCP server {name!r} — already pre-bound in scope '
                 f'as `{name}` (DO NOT import)."""'
-            ),
-            "",
-        ]
+            )
+            binding_line = (
+                f"{name}: {cls_name}  "
+                "# Already pre-bound in scope — DO NOT import! "
+                "Call .unwrap() on ToolResult for data"
+            )
+
+        lines = [f"class {cls_name}:", cls_doc, ""]
         if not tools:
             lines.append("    pass")
         else:
@@ -199,13 +227,11 @@ class PythonClassRenderer:
                 lines.extend(self.render_method(spec))
 
         lines.append("")
-        lines.append(
-            f"{name}: {cls_name}  "
-            "# Already pre-bound in scope — DO NOT import! Call .unwrap() on ToolResult for data"
-        )
-        if include_helpers and self.helpers_footer:
+        lines.append(binding_line)
+        footer = self.standalone_helpers_footer if standalone else self.helpers_footer
+        if include_helpers and footer:
             lines.append("")
-            lines.append(self.helpers_footer.rstrip())
+            lines.append(footer.rstrip())
         return "\n".join(lines)
 
     def render_registry(
@@ -214,22 +240,35 @@ class PythonClassRenderer:
         *,
         connectors: Sequence[str] | None = None,
         include_helpers: bool = True,
+        standalone: bool = False,
     ) -> str:
         """Render all (or selected) connected MCP servers as Python class definitions."""
         names = list(connectors) if connectors is not None else registry.names
         blocks = [
-            self.render_connector(name, registry.connector(name).tools(), include_helpers=False)
+            self.render_connector(
+                name,
+                registry.connector(name).tools(),
+                include_helpers=False,
+                standalone=standalone,
+            )
             for name in names
         ]
         if not blocks:
             return "# No MCP connectors registered."
-        header = (
-            "# Reference signatures for pre-bound MCP connectors "
-            "(already in scope — DO NOT import):"
-        )
+        if standalone:
+            header = (
+                "# Reference signatures for connected MCP servers "
+                "(import with `from mcp_code import connect, ToolCaller`):"
+            )
+        else:
+            header = (
+                "# Reference signatures for pre-bound MCP connectors "
+                "(already in scope — DO NOT import):"
+            )
         body = f"{header}\n\n" + "\n\n".join(blocks)
-        if include_helpers and self.helpers_footer:
-            body = f"{body}\n\n{self.helpers_footer.rstrip()}"
+        footer = self.standalone_helpers_footer if standalone else self.helpers_footer
+        if include_helpers and footer:
+            body = f"{body}\n\n{footer.rstrip()}"
         return body
 
 
@@ -241,9 +280,12 @@ def render_connector_class(
     tools: Sequence[ToolSpec],
     *,
     include_helpers: bool = True,
+    standalone: bool = False,
 ) -> str:
     """Convenience wrapper using :class:`PythonClassRenderer`."""
-    return _DEFAULT_RENDERER.render_connector(name, tools, include_helpers=include_helpers)
+    return _DEFAULT_RENDERER.render_connector(
+        name, tools, include_helpers=include_helpers, standalone=standalone
+    )
 
 
 def render_registry_api(
@@ -251,8 +293,12 @@ def render_registry_api(
     *,
     connectors: Sequence[str] | None = None,
     include_helpers: bool = True,
+    standalone: bool = False,
 ) -> str:
     """Convenience wrapper using :class:`PythonClassRenderer`."""
     return _DEFAULT_RENDERER.render_registry(
-        registry, connectors=connectors, include_helpers=include_helpers
+        registry,
+        connectors=connectors,
+        include_helpers=include_helpers,
+        standalone=standalone,
     )
