@@ -8,9 +8,11 @@ Instead, `MCPHostBroker` runs in your trusted host process and exposes an authen
 
 - `GET /v1/servers` — list connected server names
 - `GET /v1/servers/{name}/tools` — live `ToolSpec` catalog
-- `POST /v1/servers/{name}/call` — executes through the host's `PolicyGate` + `Trace` + base `mcp` SDK session
+- `POST /v1/servers/{name}/call` — executes through the host's `Trace` + `PolicyGate` + `CacheMiddleware` + official `mcp.Client` session (which attaches real OAuth/Bearer/stdio auth on the host)
 
 Inside the sandbox, `BridgeBackend` (stdlib `urllib.request`, zero extra dependencies) reads `MCP_CODE_BRIDGE_URL` and `MCP_CODE_BRIDGE_TOKEN` automatically via `from mcp_code import connect`.
+
+See the [Authentication & Zero-Secret Security Guide](authentication.md) for a full breakdown of OAuth 2.1, static Bearer headers, dynamic `httpx2.Auth`, stdio credential isolation, and multi-tenant sessions.
 
 ## Pluggable Sandboxes (`BaseSandbox`)
 

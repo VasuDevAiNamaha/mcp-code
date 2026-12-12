@@ -43,10 +43,18 @@
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
       }
+    },
+    "atlassian": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${ATLASSIAN_API_TOKEN}"
+      }
     }
   }
 }
 ```
+
+> **Security note:** `${VAR}` secrets are expanded **strictly on the host** and passed only to the official `mcp.Client` session — never to sandboxed agent code. For OAuth 2.1 (`OAuthClientProvider`), dynamic `httpx2.Auth`, and multi-tenant patterns, see [Authentication & Security](guides/authentication.md).
 
 ## 2. Call MCP Tools Like Normal Python
 
