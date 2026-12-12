@@ -47,7 +47,7 @@ def create_crewai_tools(
 ) -> list[Any]:
     """Return CrewAI ``BaseTool`` instances backed by ``runner``."""
     try:
-        from crewai.tools import BaseTool  # type: ignore[import-not-found]
+        from crewai.tools import BaseTool
         from pydantic import BaseModel, Field
     except ImportError as exc:
         raise ImportError(

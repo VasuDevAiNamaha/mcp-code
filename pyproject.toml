@@ -120,6 +120,16 @@ strict = true
 warn_unreachable = true
 pretty = true
 
+[[tool.mypy.overrides]]
+module = [
+    "langchain_core.*",
+    "langgraph.*",
+    "deepagents.*",
+    "google.*",
+    "crewai.*",
+]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
