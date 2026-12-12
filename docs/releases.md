@@ -17,7 +17,7 @@ Initial public alpha release of **`mcp-code`** — built directly on the officia
 
 - **Core SDK over Base `mcp`:** `MCPRegistry`, `Connector`, `ToolCaller` (iterable, parallel, paginated), and `PipelineMixin`.
 - **Built-in Middleware & Policy Presets:** `FileSink`, `Retry`, `Transform`, `Trace`, `DryRun`, and `PolicyGate` (`safe_default()`, `read_only()`, `unrestricted()`).
-- **Live Python Class Renderer:** `PythonClassRenderer` renders connected MCP tools live as typed Python classes — zero static stub files.
+- **Live Python Class Renderer:** `PythonClassRenderer` renders connected MCP tools live as typed Python classes for LLM prompts.
 - **Zero-Secret Host Bridge & Pluggable Sandboxes:** `MCPHostBroker`, `BridgeBackend`, `connect()`, `SubprocessSandbox`, `DockerSandbox`, `InProcessSandbox`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 

@@ -3,7 +3,7 @@
 Every SDK integration inherits from `BaseSDKIntegration`, giving you:
 
 - 1-line `from_config("mcp.json")` with `SubprocessSandbox()` + `PolicyGate.safe_default()`
-- Live Python class rendering (`render_api()`, no stub files)
+- Live Python class rendering (`render_api()`) for LLM prompts
 - Host-side `trace` audit log and `broker_env()`
 - Works both with and without `with` (lazy persistent broker + `weakref.finalize` cleanup)
 
@@ -47,7 +47,7 @@ agent = create_deep_agent(
 
 - `MCPCodeSandboxBackend` dynamically subclasses `deepagents.backends.protocol.SandboxBackendProtocol` (when `deepagents` is installed) and delegates all sync + async protocol methods (`ls`, `read`, `write`, `edit`, `delete`, `grep`, `glob`, `execute`, `upload_files`, `download_files`, `id`).
 - DeepAgents uses its native `write_file` + `execute` tools; `from mcp_code import connect` inside the sandbox transparently calls your host MCP servers.
-- Reading `/mcp/API.py` returns a paginated `ReadResult` containing the live rendered Python classes on demand with zero stub files on disk.
+- Reading `/mcp/API.py` returns a paginated `ReadResult` containing the live rendered Python classes on demand.
 - If you use DeepAgents with a non-shell `StateBackend`, fall back to `mcp_da.tools(inline_api=True)`.
 
 ---

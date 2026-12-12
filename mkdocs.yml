@@ -60,5 +60,5 @@ nav:
       - ToolCaller, Connector & Middleware: guides/tool-caller.md
       - Host Broker, Sandboxes & Context: guides/context-and-sandboxes.md
       - Agent SDK Integrations: guides/sdk-integrations.md
-      - SOLID Extensibility: guides/extensibility.md
+      - Extensibility: guides/extensibility.md
   - Releases: releases.md

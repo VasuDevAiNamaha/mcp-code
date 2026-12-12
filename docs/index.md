@@ -1,8 +1,8 @@
-# ⚡ `mcp-code`
+# `mcp-code`
 
-**Turn any Model Context Protocol (MCP) server into a composable, idiomatic Python coding interface for AI agents and developers.**
+**A composable Python interface for calling Model Context Protocol (MCP) servers from code and AI agents.**
 
-Built directly on the official base `mcp>=2.3` Python SDK — zero FastMCP lock-in, zero static stub files on disk, and zero restricted mini-languages.
+Built directly on the official `mcp>=2.3` Python SDK, `mcp-code` lets developers and code-writing AI agents interact with any stdio or Streamable HTTP MCP server using standard Python.
 
 ---
 
@@ -10,31 +10,31 @@ Built directly on the official base `mcp>=2.3` Python SDK — zero FastMCP lock-
 
 ```mermaid
 flowchart LR
-    subgraph Host["Trusted Host Process"]
-        Reg["MCPRegistry\n(Base `mcp` SDK + Secrets)"]
-        Gate["PolicyGate + Trace"]
+    subgraph Host["Host Process (Your Application)"]
+        Reg["MCPRegistry\n(Official MCP SDK + Credentials)"]
+        Gate["PolicyGate & Trace"]
         Broker["MCPHostBroker\n(Loopback HTTP • Bearer Token)"]
         Reg --- Gate --- Broker
     end
 
     Broker <-->|"MCP_CODE_BRIDGE_URL\nMCP_CODE_BRIDGE_TOKEN"| Sandbox
 
-    subgraph Sandbox["Any Sandbox or Agent SDK Runtime"]
-        Code["Normal Python\nfrom mcp_code import connect, ToolCaller"]
-        Guard["AgentContext + ContextBudgetGuard"]
+    subgraph Sandbox["Isolated Sandbox Runtime"]
+        Code["Standard Python\nfrom mcp_code import connect, ToolCaller"]
+        Guard["AgentContext & ContextBudgetGuard"]
         Code --> Guard
     end
 
-    Broker -->|"stdio / Streamable HTTP"| MCPs["DeepWiki · Atlassian · GitHub · Local stdio"]
+    Broker -->|"stdio / Streamable HTTP"| MCPs["DeepWiki · Atlassian · GitHub · Local Tools"]
 ```
 
 ## Key Features
 
-- **Real Python Execution** — agents write normal Python (`open()`, `pandas`, loops, async) instead of turn-by-turn JSON tool calls or crippled `call_tool()` subsets.
-- **Live Python Class Rendering** — connected MCP servers are rendered on demand as typed Python `class` definitions (`Literal[...]`, defaults, `[read-only]` / `[DESTRUCTIVE]` tags, return field hints) with zero stale stub files.
-- **Zero-Secret Host Bridge** — `MCPHostBroker` keeps OAuth tokens, API keys, `PolicyGate`, and `Trace` on the host; sandboxes only receive an ephemeral bearer token.
-- **Native Per-SDK Integrations** — first-class classes for **LangGraph / LangChain `create_agent`**, **LangChain DeepAgents** (`SandboxBackendProtocol` wrapper), **Google ADK** (`BaseCodeExecutor`), and **CrewAI**.
-- **SOLID Extensibility** — cleanly subclass `BaseBackend`, `BaseMiddleware`, `PolicyGate`, `Connector`, `ToolCaller`, `BaseSandbox`, `ContextBudgetGuard`, `PythonClassRenderer`, and `BaseSDKIntegration`.
+- **Standard Python Execution** — Write normal Python (`open()`, `pandas`, loops, comprehensions, async) with connected MCP tools exposed as typed Python methods.
+- **Live API Discovery** — Connected MCP servers are introspected at runtime and rendered as typed Python `class` definitions with `Literal[...]` enums, defaults, `[read-only]` / `[DESTRUCTIVE]` tags, and return field hints.
+- **Zero-Secret Host Bridge** — `MCPHostBroker` keeps credentials, `PolicyGate` guardrails, and `Trace` audit logs in your host process; sandboxes receive only a scoped, ephemeral bearer token.
+- **Native Agent Framework Integrations** — First-class integrations for **LangGraph / LangChain**, **LangChain DeepAgents** (`SandboxBackendProtocol` wrapper), **Google ADK** (`BaseCodeExecutor`), and **CrewAI**.
+- **Extensible Architecture** — Cleanly subclass `BaseBackend`, `BaseMiddleware`, `PolicyGate`, `Connector`, `ToolCaller`, `BaseSandbox`, `ContextBudgetGuard`, `PythonClassRenderer`, and `BaseSDKIntegration`.
 
 [Get Started →](getting-started.md){ .md-button .md-button--primary }
 [SDK Integrations →](guides/sdk-integrations.md){ .md-button }

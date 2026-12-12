@@ -1,93 +1,161 @@
 <div align="center">
 
-# ⚡ `mcp-code`
+# `mcp-code`
 
-### Turn any MCP server into a composable, idiomatic Python coding interface for AI agents & developers.
+### A composable Python interface for calling MCP servers from code and AI agents.
 
+[![PyPI](https://img.shields.io/pypi/v/mcp-code.svg?color=blue)](https://pypi.org/project/mcp-code/)
+[![Python](https://img.shields.io/pypi/pyversions/mcp-code.svg)](https://pypi.org/project/mcp-code/)
 [![CI](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml/badge.svg)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml)
 [![Docs](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/docs.yml/badge.svg)](https://vasudevainamaha.github.io/mcp-code/)
 [![CodeQL](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml/badge.svg)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml)
-[![PyPI](https://img.shields.io/pypi/v/mcp-code.svg?color=blue)](https://pypi.org/project/mcp-code/)
-[![Python](https://img.shields.io/badge/python-3.10%20|%203.11%20|%203.12%20|%203.13-blue.svg)](https://pypi.org/project/mcp-code/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE)
 
-[**📖 Documentation**](https://vasudevainamaha.github.io/mcp-code/) · [**🚀 Examples**](examples/README.md) · [**📋 Changelog**](CHANGELOG.md) · [**🐛 Issues**](https://github.com/VasuDevAiNamaha/mcp-code/issues)
+[**Documentation**](https://vasudevainamaha.github.io/mcp-code/) · [**Quickstart**](#quickstart) · [**Agent Frameworks**](#agent-framework-integrations) · [**Examples**](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples) · [**Changelog**](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CHANGELOG.md)
 
 </div>
 
 ---
 
-> [!IMPORTANT]
-> **Built directly on the official base `mcp>=2.3` Python SDK** — zero FastMCP lock-in, zero static stub files, and zero restricted mini-languages. Agents write **100% normal Python** inside a real sandbox bridged securely to your host MCP servers.
+## Overview
 
-## Why `mcp-code`?
+**`mcp-code`** is a Python library built directly on the official [Model Context Protocol (MCP) Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp>=2.3`). It turns any connected MCP server (local stdio or remote Streamable HTTP) into an idiomatic Python interface that both developers and code-writing AI agents can use directly.
 
-Traditional MCP tool loops dump hundreds of JSON schemas into the prompt and bounce huge raw payloads back and forth through the LLM on every step. Existing "code mode" wrappers often trap agents inside restricted Python subsets with stringly-typed `call_tool("name", {...})` calls.
+Instead of passing large tool outputs back and forth through turn-by-turn JSON tool calls, your application or agent can write standard Python—loops, filtering, file I/O, parallel batching, and data transformations—while `mcp-code` handles MCP transport, retries, policy enforcement, sandboxing, and LLM context budgeting behind the scenes.
 
-**`mcp-code` takes a library-first approach:**
+### Key Features
 
-| Capability | Traditional JSON Tool Loops | Restricted `call_tool()` Sandboxes | ⚡ **`mcp-code`** |
-| :--- | :---: | :---: | :---: |
-| **Normal Python (`open`, `pandas`, loops, async)** | ❌ | ❌ *(subset only)* | ✅ **Full Python runtime** |
-| **Typed Pythonic methods (`atlassian.get_jira_ticket(...)`)** | ❌ | ❌ *(string names)* | ✅ **Live Python classes** |
-| **Zero static stub files on disk** | ✅ | ✅ | ✅ **Rendered live from `list_tools()`** |
-| **Zero secrets inside sandbox** | N/A | Varies | ✅ **Host Broker + bearer token** |
-| **Composable pipelines (`.save_to_file`, `.parallel`, `.paginate`)** | ❌ | ❌ | ✅ **Built-in `PipelineMixin`** |
-| **Automatic context-rot eviction** | ❌ | ❌ | ✅ **`ContextBudgetGuard`** |
-| **Native SDK hooks (ADK, DeepAgents, LangGraph, CrewAI)** | Partial | ❌ | ✅ **Per-SDK integration classes** |
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    subgraph Host["Trusted Host Process (Your App)"]
-        Reg["MCPRegistry\n(Official base `mcp` SDK\n+ OAuth / API secrets)"]
-        Gate["PolicyGate & Trace\n(Budgets • Destructive block • Audit)"]
-        Broker["MCPHostBroker\n(127.0.0.1 / UDS • Bearer token)"]
-        Reg --- Gate --- Broker
-    end
-
-    Broker <-->|"MCP_CODE_BRIDGE_URL\nMCP_CODE_BRIDGE_TOKEN\n(zero secrets!)"| Sandbox
-
-    subgraph Sandbox["Any Sandbox or Agent SDK Runtime"]
-        Code["Normal Python Script\nfrom mcp_code import connect, ToolCaller\natlassian = connect('atlassian')"]
-        Ctx["AgentContext + ContextBudgetGuard\n(Compact result -> LLM • Heavy files -> /scratch)"]
-        Code --> Ctx
-    end
-
-    Broker -->|"stdio / Streamable HTTP"| MCPs["Any MCP Server\nDeepWiki · Atlassian · GitHub · Postgres · Local stdio"]
-```
+- **Standard Python Execution** — Use normal Python (`open()`, `json`, `pandas`, loops, comprehensions, async) with connected MCP tools exposed as typed Python methods.
+- **Live API Discovery** — Connected MCP servers are introspected at runtime and presented to LLMs as clean, typed Python class definitions with parameter types, defaults, and safety annotations (`[read-only]` / `[DESTRUCTIVE]`).
+- **Composable Tool Pipelines** — Chain `.retry()`, `.save_to_file()`, `.parallel()`, `.paginate()`, `.transform()`, `.dry_run()`, `.with_policy()`, and `.with_trace()` on single calls or batch loops.
+- **Host-Side Security & Sandboxing** — MCP credentials, policy limits (`PolicyGate`), and audit logs (`Trace`) remain in your trusted host process. Sandboxed agent code (`SubprocessSandbox`, `DockerSandbox`) communicates over a scoped, ephemeral bearer-token bridge.
+- **LLM Context Management** — `AgentContext` and `ContextBudgetGuard` keep large responses on disk as artifacts while returning compact summaries and structured results to the model.
+- **Native Agent Framework Integrations** — First-class integrations for **LangGraph / LangChain**, **LangChain DeepAgents**, **Google ADK**, and **CrewAI**.
 
 ---
 
 ## Installation
 
+### Requirements
+
+- **Core package:** Python `3.10+` (`mcp>=2.3`, `typing-extensions>=4.12`)
+- **Optional agent framework extras:** Python `3.11+`
+
+### Install Core Package
+
 ```bash
-# Core library (only depends on `mcp>=2.3` and `typing-extensions`)
 pip install mcp-code
-# or with uv
+```
+
+Or with [`uv`](https://docs.astral.sh/uv/):
+
+```bash
 uv add mcp-code
 ```
 
-Optional SDK extras (Python 3.11+):
+### Optional Framework Extras
 
-```bash
-pip install "mcp-code[langgraph]"    # LangChain create_agent & LangGraph StateGraph
-pip install "mcp-code[deepagents]"   # LangChain DeepAgents SandboxBackendProtocol wrapper
-pip install "mcp-code[google-adk]"   # Google ADK native BaseCodeExecutor & tools
-pip install "mcp-code[crewai]"       # CrewAI BaseTool & Agent integration
+| Framework | Install Command | What It Provides |
+| :--- | :--- | :--- |
+| **LangGraph & LangChain** | `pip install "mcp-code[langgraph]"` | `MCPCodeLangGraph` tools (`ToolMessage` artifacts or `Command` routing) & system prompts |
+| **LangChain DeepAgents** | `pip install "mcp-code[deepagents]"` | `MCPCodeDeepAgent` native `SandboxBackendProtocol` wrapper (`LocalShellBackend`, containers) |
+| **Google ADK** | `pip install "mcp-code[google-adk]"` | `MCPCodeADK` native `BaseCodeExecutor` & function tools with session state/artifact sync |
+| **CrewAI** | `pip install "mcp-code[crewai]"` | `MCPCodeCrewAI` `BaseTool` integration & pluggable sandbox support |
+
+---
+
+## Quickstart
+
+### 1. Configure Your MCP Servers (`mcp.json`)
+
+`mcp-code` uses the standard `mcp.json` configuration format (supporting both remote Streamable HTTP servers and local stdio subprocesses) with `${VAR}` and `${VAR:-default}` environment variable expansion:
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": {
+      "url": "https://mcp.deepwiki.com/mcp"
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### 2. Call MCP Tools in Python
+
+```python
+import json
+from mcp_code import MCPRegistry, PolicyGate, ToolCaller
+
+with MCPRegistry.from_config("mcp.json") as registry:
+    # Access any configured MCP server as a typed Python connector
+    deepwiki = registry.connector("deepwiki")
+
+    # snake_case methods and keyword arguments automatically map to the server's tool schema
+    toc = deepwiki.read_wiki_structure(repo_name="modelcontextprotocol/python-sdk").unwrap()
+
+    # Stream large outputs directly to disk with automatic retries
+    res = (
+        ToolCaller(deepwiki)
+        .retry(attempts=3)
+        .save_to_file("scratch/sdk_overview.json")(
+            "ask_wiki_question",
+            {
+                "repoName": "modelcontextprotocol/python-sdk",
+                "question": "How does Streamable HTTP transport work?",
+            },
+        )
+    )
+    with open(res.meta["path"], encoding="utf-8") as f:
+        answer = json.load(f)
+
+    # Apply read-only or budget policies at any point
+    safe_client = deepwiki.with_policy(PolicyGate.read_only(max_calls=25))
+```
+
+### 3. Batching, Parallelism & Pagination
+
+```python
+from mcp_code import ToolCaller
+
+# Execute multiple calls with bounded concurrency as a standard Python iterable
+batch = ToolCaller(
+    atlassian,
+    [
+        ("getJiraTicket", {"issueKey": "ENG-101"}),
+        ("getJiraTicket", {"issueKey": "ENG-102"}),
+        ("getJiraTicket", {"issueKey": "ENG-103"}),
+    ],
+).save_to_file("scratch/tickets.jsonl", format="jsonl", append=True)
+
+for result in batch.parallel(max_concurrency=4):
+    if result.ok:
+        print(result.data["summary"])
+
+# Auto-paginate cursor-based endpoints
+all_issues = [
+    issue
+    for page in atlassian.paginate("searchJiraTickets", {"jql": "project = ENG"})
+    for issue in page.unwrap()["issues"]
+]
+
+# Preview a mutating call without executing it
+preview = atlassian.dry_run().delete_jira_ticket(issue_key="ENG-42").unwrap()
 ```
 
 ---
 
-## 2-Line Integration With Every Agent SDK
+## Agent Framework Integrations
 
-Every integration inherits from [`BaseSDKIntegration`](src/mcp_code/adapters/base.py) with **`PolicyGate.safe_default()`** (bounded calls/writes, destructive tools blocked) and **`SubprocessSandbox()`** enabled out of the box. Use `with` for short scripts, or initialize anywhere at module/app level and call `.close()` on shutdown.
+Every framework adapter enables `PolicyGate.safe_default()` (bounded calls/writes and destructive tools blocked) and `SubprocessSandbox()` out of the box. You can use `with` for short-lived scripts, or initialize an adapter once in a web service and call `.close()` on shutdown.
 
-<details open>
-<summary><b>🦜 LangGraph &amp; LangChain <code>create_agent</code></b></summary>
+### LangGraph & LangChain
 
 ```python
 from langchain.agents import create_agent
@@ -96,17 +164,14 @@ from mcp_code.adapters import MCPCodeLangGraph
 mcp_lg = MCPCodeLangGraph.from_config("mcp.json")
 agent = create_agent(
     model="openai:gpt-4o",
-    tools=mcp_lg.tools(inline_api=True),  # ToolMessage(content, artifact) or return_command=True
+    tools=mcp_lg.tools(inline_api=True),
     system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
 )
 ```
 
-</details>
+### LangChain DeepAgents
 
-<details>
-<summary><b>🤖 LangChain DeepAgents (Native <code>SandboxBackendProtocol</code> Wrapper)</b></summary>
-
-Wraps DeepAgents' **own** sandbox (`LocalShellBackend`, Docker, Modal, E2B) so DeepAgents' built-in `write_file` + `execute` tools automatically gain live MCP access—plus a virtual read-only `/mcp/API.py` with zero stub files on disk:
+Wraps DeepAgents' own sandbox (`LocalShellBackend`, Docker, Modal, E2B) so its built-in `write_file` and `execute` tools automatically gain live MCP access, along with a virtual read-only `/mcp/API.py` reference:
 
 ```python
 from deepagents import create_deep_agent
@@ -121,10 +186,7 @@ agent = create_deep_agent(
 )
 ```
 
-</details>
-
-<details>
-<summary><b>✨ Google ADK (Native <code>BaseCodeExecutor</code> on <code>LlmAgent</code>)</b></summary>
+### Google ADK
 
 ```python
 from google.adk.agents import LlmAgent
@@ -135,14 +197,11 @@ agent = LlmAgent(
     name="ops_agent",
     model="gemini-2.5-flash",
     instruction=mcp_adk.instruction("Triage Sprint 14 blockers and correlate GitHub PRs."),
-    code_executor=mcp_adk.code_executor(),  # Real ADK BaseCodeExecutor subclass!
+    code_executor=mcp_adk.code_executor(),
 )
 ```
 
-</details>
-
-<details>
-<summary><b>🚢 CrewAI (<code>Agent</code> + Pluggable <code>Sandbox</code>)</b></summary>
+### CrewAI
 
 ```python
 from crewai import Agent
@@ -158,86 +217,50 @@ analyst = Agent(
 )
 ```
 
-</details>
-
 ---
 
-## Live Python Classes for LLM Context (Zero Stub Files)
+## Architecture & Security
 
-Instead of generating static `.pyi` files that go stale, `mcp-code` renders connected MCP servers live into clean Python `class` definitions—complete with `Literal[...]` enums, optional defaults, `[read-only]` / `[DESTRUCTIVE]` tags, and return field hints:
+```mermaid
+flowchart LR
+    subgraph Host["Host Process (Your Application)"]
+        Reg["MCPRegistry\n(Official MCP SDK + Credentials)"]
+        Gate["PolicyGate & Trace\n(Call Budgets • Safety Rules • Audit Log)"]
+        Broker["MCPHostBroker\n(Loopback HTTP • Ephemeral Bearer Token)"]
+        Reg --- Gate --- Broker
+    end
 
-```python
-# Output rendered live from https://mcp.deepwiki.com/mcp + local stdio MCP:
-class Deepwiki:
-    """Connected MCP server 'deepwiki' — pre-bound in scope as `deepwiki`."""
+    Broker <-->|"MCP_CODE_BRIDGE_URL\nMCP_CODE_BRIDGE_TOKEN\n(no MCP secrets)"| Sandbox
 
-    def ask_wiki_question(self, *, repo_name: str | list[str], question: str) -> ToolResult:
-        """Ask any question about a GitHub repository's codebase and get an AI-powered answer"""
-        ...
+    subgraph Sandbox["Isolated Sandbox Runtime"]
+        Code["Agent Python Script\nfrom mcp_code import connect, ToolCaller"]
+        Ctx["AgentContext & ContextBudgetGuard\n(Compact result to LLM • Large files to disk)"]
+        Code --> Ctx
+    end
 
-    def read_wiki_structure(self, *, repo_name: str) -> ToolResult:
-        """Get a list of documentation topics for a GitHub repository."""
-        ...
-
-
-deepwiki: Deepwiki  # pre-bound instance; call .unwrap() on ToolResult for data
+    Broker -->|"stdio / Streamable HTTP"| MCPs["Any MCP Server\nDeepWiki · Atlassian · GitHub · Local Tools"]
 ```
 
----
+### Keeping Secrets Out of Sandboxes
 
-## Composable `ToolCaller`, `Connector` & `Middleware`
+MCP credentials, OAuth tokens, and `mcp.json` never enter the execution sandbox. All tool calls route through `MCPHostBroker` using a per-session random bearer token and pass through your host-side `PolicyGate` and `Trace` middleware before reaching an MCP server.
 
-Inside any Python script (host or sandboxed), compose MCP calls with native Python idioms:
+Switch between `SubprocessSandbox` (default) and `DockerSandbox` with a single argument:
 
 ```python
-import json
-from mcp_code import MCPRegistry, PolicyGate, ToolCaller
+from mcp_code import DockerSandbox, PolicyGate
+from mcp_code.adapters import MCPCodeLangGraph
 
-with MCPRegistry.from_config("mcp.json") as registry:
-    atlassian = registry.connector("atlassian")
-
-    # 1. Direct Pythonic call (auto-maps snake_case <-> camelCase + auto-unwraps JSON TextContent)
-    ticket = atlassian.get_jira_ticket(issue_key="ENG-42").unwrap()
-
-    # 2. Save heavy tool output straight to disk — keep LLM context clean
-    res = (
-        ToolCaller(atlassian)
-        .retry(attempts=3)
-        .save_to_file("scratch/sprint14.json")("jira_search", {"jql": "sprint = 14"})
-    )
-    with open(res.meta["path"]) as f:
-        issues = json.load(f)
-
-    # 3. Iterable & bounded-parallel batches
-    batch = ToolCaller(
-        atlassian,
-        [
-            ("jira_get_issue", {"issueKey": "ENG-101"}),
-            ("jira_get_issue", {"issueKey": "ENG-102"}),
-        ],
-    ).save_to_file("scratch/batch.jsonl", format="jsonl", append=True)
-
-    for item in batch.parallel(max_concurrency=4):
-        if item.ok:
-            print(item.data["summary"])
-
-    # 4. Auto-pagination
-    all_issues = [
-        issue
-        for page in atlassian.paginate("jira_search", {"jql": "project = ENG"})
-        for issue in page.unwrap()["issues"]
-    ]
-
-    # 5. Built-in safety presets + dry-run preview
-    preview = atlassian.dry_run().delete_jira_ticket(issue_key="ENG-42").unwrap()
-    safe = atlassian.with_policy(PolicyGate.read_only(max_calls=30))
+mcp_lg = MCPCodeLangGraph.from_config(
+    "mcp.json",
+    sandbox=DockerSandbox(image="python:3.12-slim"),
+    policy=PolicyGate.read_only(max_calls=30),
+)
 ```
 
----
+### Managing LLM Context with `AgentContext`
 
-## Context Engineering: `AgentContext` & Auto-Eviction
-
-Control exactly what enters the LLM prompt vs. what stays off-context on disk or in your framework's artifact store:
+Inside sandboxed agent scripts, `AgentContext` lets code store large outputs on disk while returning concise, structured results to the LLM:
 
 ```python
 from mcp_code import AgentContext, connect
@@ -245,68 +268,68 @@ from mcp_code import AgentContext, connect
 ctx = AgentContext.current()
 deepwiki, workspace = connect("deepwiki", "workspace")
 
-# Heavy output stays on disk; LLM receives only path + byte size + schema + preview
 toc = str(deepwiki.read_wiki_structure(repo_name="modelcontextprotocol/python-sdk").unwrap())
 out = scratch_dir / "python_sdk_toc.txt"
 out.write_text(toc, encoding="utf-8")
 
-ctx.register_artifact("python_sdk_toc", out, summary="DeepWiki TOC for python-sdk")
+ctx.register_artifact("python_sdk_toc", out, summary="DeepWiki table of contents for python-sdk")
 ctx.set_state("toc_words", workspace.word_stats(text=toc).unwrap()["words"])
 ctx.return_result({"saved": True, "path": str(out)})
 ```
 
-> [!TIP]
-> Even if an agent script forgets and calls `print(huge_json)`, **`ContextBudgetGuard`** automatically evicts oversized outputs to `scratch_dir` and returns a bounded head/tail preview + file path pointer.
+If an agent script prints an oversized payload directly to `stdout`, `ContextBudgetGuard` automatically writes the full output to disk and returns a bounded preview with the file path so the model's context window stays clean.
 
 ---
 
-## Designed for SOLID Extensibility
+## Documentation
 
-Every core abstraction ships an extensible base class so you can tailor `mcp-code` to your stack without forking:
+Full guides, configuration references, and extension tutorials are published at **[https://vasudevainamaha.github.io/mcp-code/](https://vasudevainamaha.github.io/mcp-code/)**:
 
-| Extension Point | Base Class / Protocol | Example Use Case |
-| :--- | :--- | :--- |
-| Custom Connectors | `BaseBackend` / `MCPBackend` | Wrap internal OpenAPI, gRPC, or SQL services alongside MCP |
-| Custom Middleware | `BaseMiddleware` / `PolicyGate` | Parquet sinks, Redis caching, RBAC policy overrides (`check()`) |
-| Custom Fluent Verbs | `Connector` / `ToolCaller` | Subclasses preserve their concrete type across `.retry().save_to_file()` |
-| Custom Sandboxes | `BaseSandbox` / `Sandbox` | Plug in E2B, Modal, Firecracker, or Daytona microVMs |
-| Custom Class Rendering | `PythonClassRenderer` | Customize docstrings, footer hints, or render TypeScript/Rust |
-| Custom Context Guard | `ContextBudgetGuard` | Override `should_evict()` with `tiktoken` token counting |
-| Custom Agent SDK | `BaseSDKIntegration` | Add PydanticAI, OpenAI Agents SDK, or AutoGen in ~15 lines |
+| Guide | Description |
+| :--- | :--- |
+| [**Getting Started**](https://vasudevainamaha.github.io/mcp-code/getting-started/) | Installation, `mcp.json` configuration, and lifecycle management |
+| [**ToolCaller, Connector & Middleware**](https://vasudevainamaha.github.io/mcp-code/guides/tool-caller/) | Fluent pipelines, retries, file sinks, batching, pagination, and policies |
+| [**Host Broker, Sandboxes & Context**](https://vasudevainamaha.github.io/mcp-code/guides/context-and-sandboxes/) | Zero-secret bridging, `SubprocessSandbox`, `DockerSandbox`, and `AgentContext` |
+| [**Agent SDK Integrations**](https://vasudevainamaha.github.io/mcp-code/guides/sdk-integrations/) | Deep-dive setup for LangGraph, DeepAgents, Google ADK, CrewAI, and custom loops |
+| [**Extensibility**](https://vasudevainamaha.github.io/mcp-code/guides/extensibility/) | Custom backends, middleware, policy checks, sandboxes, and renderers |
+| [**Releases**](https://vasudevainamaha.github.io/mcp-code/releases/) | Release summaries and upgrade notes |
 
 ---
 
-## Try the Examples
+## Examples
 
-Examples `01`–`06` run out-of-the-box with **no API keys**—including a **live cross-MCP run** against public DeepWiki HTTP MCP (`https://mcp.deepwiki.com/mcp`) and a real local stdio MCP subprocess—and Example `07` connects a **live OpenRouter LLM** (free models supported):
+Runnable scripts are available in the [`examples/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples) directory:
+
+| Example | Description |
+| :--- | :--- |
+| [`01_standalone_python.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/01_standalone_python.py) | Direct Python usage with `Connector`, `ToolCaller`, file sinks, parallelism, pagination, and policies |
+| [`02_langgraph_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/02_langgraph_agent.py) | LangChain `create_agent` & LangGraph `StateGraph` integration |
+| [`03_google_adk_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/03_google_adk_agent.py) | Google ADK `LlmAgent` with native `BaseCodeExecutor` |
+| [`04_deepagents_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/04_deepagents_agent.py) | DeepAgents `LocalShellBackend` wrapped with `MCPCodeDeepAgent` |
+| [`05_crewai_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/05_crewai_agent.py) | CrewAI `Agent` integration |
+| [`06_live_deepwiki_and_stdio.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/06_live_deepwiki_and_stdio.py) | Live cross-server orchestration with public DeepWiki HTTP MCP and a local stdio MCP server |
+| [`07_real_llm_openrouter.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/07_real_llm_openrouter.py) | End-to-end live LLM agent using OpenRouter + DeepWiki + local stdio MCP |
+
+---
+
+## Contributing & Development
+
+Contributions are welcome! See [CONTRIBUTING.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CONTRIBUTING.md) for guidelines.
 
 ```bash
-uv sync --all-groups --extra langgraph
-uv run python examples/01_standalone_python.py
-uv run python examples/02_langgraph_agent.py
-uv run python examples/03_google_adk_agent.py
-uv run --extra deepagents python examples/04_deepagents_agent.py  # Real LocalShellBackend!
-uv run python examples/05_crewai_agent.py
-uv run python examples/06_live_deepwiki_and_stdio.py              # Live public DeepWiki + stdio MCP!
-OR_API="sk-or-..." uv run python examples/07_real_llm_openrouter.py  # Live OpenRouter LLM agent!
-```
-
-See [`examples/README.md`](examples/README.md) for details.
-
----
-
-## Development & Contributing
-
-```bash
+git clone https://github.com/VasuDevAiNamaha/mcp-code.git
+cd mcp-code
 uv sync --all-groups
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-uv run pytest --cov
+uv run pytest
 uv run --group docs mkdocs serve   # Preview documentation site locally
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+## Security
+
+Please report security vulnerabilities privately following [SECURITY.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/SECURITY.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+`mcp-code` is released under the [MIT License](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE).

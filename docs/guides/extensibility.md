@@ -1,4 +1,4 @@
-# SOLID Extensibility
+# Extensibility
 
 Every layer of `mcp-code` is designed for subclassing without breaking Liskov Substitution or touching private internals.
 
