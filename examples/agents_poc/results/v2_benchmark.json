@@ -1,0 +1,1517 @@
+{
+  "benchmark_version": "v2",
+  "timestamp_utc": "2026-12-12T20:47:58.010719+00:00",
+  "mcp_code_version": "0.1.2",
+  "model": "meta/muse-ember-1.1:free",
+  "tasks": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8"
+  ],
+  "modes": [
+    "direct_mcp",
+    "mcp_code_langgraph"
+  ],
+  "repeats": 2,
+  "ground_truth": {
+    "T1": {
+      "status": "In Review",
+      "priority": "P1",
+      "assignee": "carol"
+    },
+    "T2": {
+      "pr_number": 4512,
+      "author": "farah",
+      "reviewers": [
+        "bob",
+        "hana"
+      ],
+      "ci_passed": true
+    },
+    "T3": {
+      "open_by_priority": {
+        "P0": 8,
+        "P1": 18,
+        "P2": 24,
+        "P3": 17
+      },
+      "oldest_unassigned_high": [
+        "ACME-191",
+        "ACME-170",
+        "ACME-17",
+        "ACME-211",
+        "ACME-5"
+      ]
+    },
+    "T4": {
+      "issues": [
+        {
+          "key": "ACME-5",
+          "component": "notifications",
+          "recent_incident": true
+        },
+        {
+          "key": "ACME-50",
+          "component": "auth",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-58",
+          "component": "notifications",
+          "recent_incident": true
+        },
+        {
+          "key": "ACME-91",
+          "component": "api-gateway",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-100",
+          "component": "api-gateway",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-191",
+          "component": "payments",
+          "recent_incident": false
+        }
+      ]
+    },
+    "T5": {
+      "top_errors": [
+        {
+          "code": "E1042",
+          "count": 42,
+          "first_seen": "2026-12-12T00:07:56.348Z"
+        },
+        {
+          "code": "E2001",
+          "count": 37,
+          "first_seen": "2026-12-12T00:43:11.054Z"
+        },
+        {
+          "code": "E3307",
+          "count": 30,
+          "first_seen": "2026-12-12T00:09:16.679Z"
+        }
+      ]
+    },
+    "T6": {
+      "commented": [
+        "ACME-170",
+        "ACME-191",
+        "ACME-5"
+      ]
+    },
+    "T7": {
+      "ci": {
+        "4520": "passed",
+        "4533": "failed",
+        "4547": "passed"
+      }
+    },
+    "T8": {
+      "python_sdk_lines": 60,
+      "fastapi_lines": 58,
+      "larger_repo": "modelcontextprotocol/python-sdk"
+    }
+  },
+  "aggregate": {
+    "direct_mcp": {
+      "runs": 16,
+      "passed": 15,
+      "pass_rate": 0.938,
+      "avg_score": 0.938,
+      "total_tokens": 690929,
+      "total_cost_usd": 0.0,
+      "median_wall_seconds": 35.47,
+      "first_try_script_success_rate": null,
+      "idioms_used": {},
+      "anti_patterns": {}
+    },
+    "mcp_code_langgraph": {
+      "runs": 16,
+      "passed": 16,
+      "pass_rate": 1.0,
+      "avg_score": 1.0,
+      "total_tokens": 228902,
+      "total_cost_usd": 0.0,
+      "median_wall_seconds": 24.48,
+      "first_try_script_success_rate": 1.0,
+      "idioms_used": {
+        "ctx.return_result": 8,
+        "unwrap": 16,
+        "ctx.set_state": 1
+      },
+      "anti_patterns": {
+        "manual_pagination_loop": 6,
+        "bare_trailing_expr": 1
+      }
+    }
+  },
+  "runs": [
+    {
+      "task_id": "T1",
+      "task_category": "simple_lookup",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 75.47,
+      "mcp_ms_total": 28.9,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 5052,
+      "completion_tokens": 358,
+      "total_tokens": 5410,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 523,
+      "llm_tool_chars": 523,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 3/3 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Jira issue ACME-142:\n- Status: In Review\n- Priority: P1\n- Assignee: carol\n\n```json\n{\"status\": \"In Review\", \"priority\": \"P1\", \"assignee\": \"carol\"}\n```"
+    },
+    {
+      "task_id": "T1",
+      "task_category": "simple_lookup",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 8.53,
+      "mcp_ms_total": 28.7,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 5052,
+      "completion_tokens": 361,
+      "total_tokens": 5413,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 523,
+      "llm_tool_chars": 523,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 3/3 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Jira issue ACME-142:\n- Status: In Review\n- Priority: P1\n- Assignee: carol\n\n```json\n{\"status\": \"In Review\", \"priority\": \"P1\", \"assignee\": \"carol\"}\n```"
+    },
+    {
+      "task_id": "T1",
+      "task_category": "simple_lookup",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 22.83,
+      "mcp_ms_total": 35.6,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 5208,
+      "completion_tokens": 361,
+      "total_tokens": 5569,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 350,
+      "llm_tool_chars": 1193,
+      "context_compression_pct": -240.9,
+      "grader_notes": [
+        "Matched 3/3 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 4,
+        "scripts": [
+          "result = jira.get_issue(key=\"ACME-142\")\ndata = result.unwrap()\nprint(data)\nctx.return_result(data)"
+        ]
+      },
+      "final_answer_preview": "Jira issue ACME-142:\n- status: In Review\n- priority: P1\n- assignee: carol\n\n```json\n{\"status\": \"In Review\", \"priority\": \"P1\", \"assignee\": \"carol\"}\n```"
+    },
+    {
+      "task_id": "T1",
+      "task_category": "simple_lookup",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 19.28,
+      "mcp_ms_total": 34.7,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 5208,
+      "completion_tokens": 362,
+      "total_tokens": 5570,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 350,
+      "llm_tool_chars": 1193,
+      "context_compression_pct": -240.9,
+      "grader_notes": [
+        "Matched 3/3 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 4,
+        "scripts": [
+          "result = jira.get_issue(key=\"ACME-142\")\ndata = result.unwrap()\nprint(data)\nctx.return_result(data)"
+        ]
+      },
+      "final_answer_preview": "Jira issue ACME-142: status \"In Review\", priority \"P1\", assignee \"carol\".\n\n```json\n{\"status\": \"In Review\", \"priority\": \"P1\", \"assignee\": \"carol\"}\n```"
+    },
+    {
+      "task_id": "T2",
+      "task_category": "two_hop_lookup",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 35.35,
+      "mcp_ms_total": 122.3,
+      "llm_turns": 5,
+      "tool_invocations": 8,
+      "mcp_tool_calls": 8,
+      "prompt_tokens": 38377,
+      "completion_tokens": 1864,
+      "total_tokens": 40241,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 28634,
+      "llm_tool_chars": 28634,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 4/4 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Found PR #4512 in `acme/platform` fixing ACME-87, authored by farah with reviewers bob and hana. CI status is passed.\n\n```json\n{\"pr_number\": 4512, \"author\": \"farah\", \"reviewers\": [\"bob\", \"hana\"], \"ci_passed\": true}\n```"
+    },
+    {
+      "task_id": "T2",
+      "task_category": "two_hop_lookup",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 33.87,
+      "mcp_ms_total": 88.9,
+      "llm_turns": 3,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 3,
+      "prompt_tokens": 11482,
+      "completion_tokens": 724,
+      "total_tokens": 12206,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 5395,
+      "llm_tool_chars": 5395,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 4/4 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Found PR #4512 in `acme/platform` fixing ACME-87, authored by farah with reviewers bob and hana. CI status is passed.\n\n```json\n{\"pr_number\": 4512, \"author\": \"farah\", \"reviewers\": [\"bob\", \"hana\"], \"ci_passed\": true}\n```"
+    },
+    {
+      "task_id": "T2",
+      "task_category": "two_hop_lookup",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 27.49,
+      "mcp_ms_total": 51.8,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 3,
+      "prompt_tokens": 11471,
+      "completion_tokens": 741,
+      "total_tokens": 12212,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 5800,
+      "llm_tool_chars": 5521,
+      "context_compression_pct": 4.8,
+      "grader_notes": [
+        "Matched 4/4 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 14,
+        "scripts": [
+          "result = github.list_pull_requests(repo='acme/platform', page_size=25)\ndata = result.unwrap()\nprint(data)\n",
+          "pr = github.get_pull_request(repo='acme/platform', pr_number=4512).unwrap()\nprint(\"PR:\", pr)\n\n# CI status with retry handling manually\nfor attempt in range(5):\n    try:\n        ci = github.get_ci_status(repo='acme/platform', pr_number=4512).unwrap()\n        print(f\"CI attempt {attempt}:\", ci)\n        break\n    except Exception as e:\n        print(f\"CI attempt {attempt} failed: {e}\")\n"
+        ]
+      },
+      "final_answer_preview": "Found PR #4512 fixing ACME-87 in `acme/platform`, authored by farah with reviewers bob and hana. CI status is passed.\n\n```json\n{\"pr_number\": 4512, \"author\": \"farah\", \"reviewers\": [\"bob\", \"hana\"], \"ci_passed\": true}\n```"
+    },
+    {
+      "task_id": "T2",
+      "task_category": "two_hop_lookup",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 18.12,
+      "mcp_ms_total": 54.5,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 2,
+      "prompt_tokens": 11551,
+      "completion_tokens": 585,
+      "total_tokens": 12136,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 5450,
+      "llm_tool_chars": 5942,
+      "context_compression_pct": -9.0,
+      "grader_notes": [
+        "Matched 4/4 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 10,
+        "scripts": [
+          "result = github.list_pull_requests(repo='acme/platform', page_size=25)\ndata = result.unwrap()\nprint(data)\n",
+          "result = github.get_ci_status(repo='acme/platform', pr_number=4512)\nprint(result)\ntry:\n    data = result.unwrap()\n    print(\"DATA:\", data)\nexcept Exception as e:\n    print(\"unwrap error:\", e)\n"
+        ]
+      },
+      "final_answer_preview": "Found PR #4512 in `acme/platform` fixing `ACME-87`, authored by farah with reviewers bob and hana. CI status is `passed`.\n\n```json\n{\"pr_number\": 4512, \"author\": \"farah\", \"reviewers\": [\"bob\", \"hana\"], \"ci_passed\": true}\n```"
+    },
+    {
+      "task_id": "T3",
+      "task_category": "paginated_aggregation",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 78.21,
+      "mcp_ms_total": 162.3,
+      "llm_turns": 5,
+      "tool_invocations": 10,
+      "mcp_tool_calls": 10,
+      "prompt_tokens": 50171,
+      "completion_tokens": 5628,
+      "total_tokens": 55799,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 38151,
+      "llm_tool_chars": 38151,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Priority counts 4/4; oldest-5 exact=True"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Retrieved all 90 sprint-14 issues in project `ACME` (4 pages) and verified by priority-filtered searches. Excluding `Done` issues:\n\n- **P0:** 9 total \u2212 1 Done = **8** non-Done\n- **P1:** 22 total \u2212 4 Done = **18** non-Done\n- **P2:** 32 total \u2212 8 Done = **24** non-Done\n- **P3:** 27 total \u2212 10 Done = **17** non-Done\n\nUnassigned non-Done P0/P1 issues, oldest first:\n1. ACME-191 \u2014 2026-08-11T00:08:49Z, P0\n2. ACME-170 \u2014 2026-09-01T07:09:10Z, P0\n3. ACME-"
+    },
+    {
+      "task_id": "T3",
+      "task_category": "paginated_aggregation",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 191.77,
+      "mcp_ms_total": 212.9,
+      "llm_turns": 6,
+      "tool_invocations": 11,
+      "mcp_tool_calls": 11,
+      "prompt_tokens": 53364,
+      "completion_tokens": 6676,
+      "total_tokens": 60040,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 38287,
+      "llm_tool_chars": 38287,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Priority counts 4/4; oldest-5 exact=True"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Retrieved all 90 sprint 14 issues in ACME (4 pages: 25+25+25+15), excluding 23 Done issues, leaving 67 non-Done issues.\n\nCounts by priority (non-Done):\n- P0: 8\n- P1: 18\n- P2: 24\n- P3: 17\n\nOldest unassigned non-Done P0/P1 issues, oldest first:\n- ACME-191 (2026-08-11T00:08:49Z, P0)\n- ACME-170 (2026-09-01T07:09:10Z, P0)\n- ACME-17 (2026-09-05T14:32:43Z, P1)\n- ACME-211 (2026-09-06T04:45:29Z, P1)\n- ACME-5 (2026-09-14T01:52:55Z, P0)\n\n```json\n{\"open_by_p"
+    },
+    {
+      "task_id": "T3",
+      "task_category": "paginated_aggregation",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 21.08,
+      "mcp_ms_total": 68.6,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 9806,
+      "completion_tokens": 1544,
+      "total_tokens": 11350,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 21000,
+      "llm_tool_chars": 2428,
+      "context_compression_pct": 88.4,
+      "grader_notes": [
+        "Priority counts 4/4; oldest-5 exact=True"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 54,
+        "scripts": [
+          "result = jira.search_issues(project='ACME', sprint=14, page_size=25)\ndata = result.unwrap()\nprint(data.keys() if isinstance(data, dict) else type(data))\nprint(\"total:\", data.get('total'))\nprint(\"nextCursor:\", data.get('nextCursor'))\nissues = data.get('issues', [])\nprint(\"page count:\", len(issues))\nfor i in issues[:5]:\n    print(i)\n",
+          "all_issues = []\ncursor = None\npages = 0\nwhile True:\n    result = jira.search_issues(project='ACME', sprint=14, cursor=cursor, page_size=25)\n    data = result.unwrap()\n    issues = data.get('issues', [])\n    all_issues.extend(issues)\n    pages += 1\n    cursor = data.get('nextCursor')\n    print(f\"page {pages}: got {len(issues)}, total_so_far={len(all_issues)}, nextCursor={cursor}, total={data.get('total')}\")\n    if not cursor:\n        break\n    if pages > 20:\n        break\n\nprint(f\"TOTAL collected: {len(all_issues)}\")\n\n# Filter non-Done\nnon_done = [i for i in all_issues if i.get('status') != 'Done']\nprint(f\"non-Done: {len(non_done)}\")\nfrom collections import Counter\nprint(\"status counts:\", Counter(i.get('status') for i in all_issues))\nprint(\"priority non-Done:\", Counter(i.get('priority') for i in non_done))\n\ncounts = {\"P0\":0,\"P1\":0,\"P2\":0,\"P3\":0}\nfor i in non_done:\n    p = i.get('priority')\n    if p in counts:\n        counts[p]+=1\n    else:\n        print(\"unexpected priority\", p, i)\n\n# oldest unassigned high P0/P1 non-Done\ncandidates = [i for i in non_done if i.get('priority') in ('P0','P1') and not i.get('assignee')]\ncandidates_sorted = sorted(candidates, key=lambda x: x.get('created'))\nprint(f\"unassigned high candidates: {len(candidates_sorted)}\")\nfor c in candidates_sorted[:10]:\n    print(c.get('key'), c.get('created'), c.get('priority'), c.get('status'), c.get('assignee'))\n\noldest5 = [c.get('key') for c in candidates_sorted[:5]]\nprint(\"counts:\", counts)\nprint(\"oldest5:\", oldest5)\n\nctx.return_result({\"open_by_priority\": counts, \"oldest_unassigned_high\": oldest5, \"total_collected\": len(all_issues), \"non_done\": len(non_done)})\n"
+        ]
+      },
+      "final_answer_preview": "Retrieved all 90 sprint 14 issues in ACME (4 pages). 67 are non-Done (Open/In Progress/In Review).\n\nCounts by priority for non-Done issues: P0=8, P1=18, P2=24, P3=17.\n\nOldest unassigned P0/P1 non-Done issues, ordered by `created`:\nACME-191 (2026-08-11), ACME-170 (2026-09-01), ACME-17 (2026-09-05), ACME-211 (2026-09-06), ACME-5 (2026-09-14)\n\n```json\n{\"open_by_priority\": {\"P0\": 8, \"P1\": 18, \"P2\": 24, \"P3\": 17}, \"oldest_unassigned_high\": [\"ACME-191\""
+    },
+    {
+      "task_id": "T3",
+      "task_category": "paginated_aggregation",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 17.89,
+      "mcp_ms_total": 75.9,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 9795,
+      "completion_tokens": 1494,
+      "total_tokens": 11289,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 21000,
+      "llm_tool_chars": 2417,
+      "context_compression_pct": 88.5,
+      "grader_notes": [
+        "Priority counts 4/4; oldest-5 exact=True"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 53,
+        "scripts": [
+          "result = jira.search_issues(project='ACME', sprint=14, page_size=25)\ndata = result.unwrap()\nprint(data.keys() if isinstance(data, dict) else type(data))\nprint(\"total:\", data.get(\"total\"))\nprint(\"nextCursor:\", data.get(\"nextCursor\"))\nissues = data.get(\"issues\", [])\nprint(\"count page1:\", len(issues))\nfor i in issues[:5]:\n    print(i)\n",
+          "all_issues = []\ncursor = None\npage = 0\nwhile True:\n    page += 1\n    result = jira.search_issues(project='ACME', sprint=14, cursor=cursor, page_size=25)\n    data = result.unwrap()\n    issues = data.get(\"issues\", [])\n    all_issues.extend(issues)\n    print(f\"page {page}: got {len(issues)}, total_so_far={len(all_issues)}, total_reported={data.get('total')}, nextCursor={data.get('nextCursor')}\")\n    cursor = data.get(\"nextCursor\")\n    if not cursor:\n        break\n    if page > 20:\n        break\n\nprint(\"ALL:\", len(all_issues))\n# Filter non-Done\nnon_done = [i for i in all_issues if i.get(\"status\") != \"Done\"]\nprint(\"non_done:\", len(non_done))\nfrom collections import Counter\nprint(Counter(i.get(\"status\") for i in all_issues))\nprint(Counter(i.get(\"priority\") for i in non_done))\n\ncounts = {\"P0\":0,\"P1\":0,\"P2\":0,\"P3\":0}\nfor i in non_done:\n    p=i.get(\"priority\")\n    if p in counts:\n        counts[p]+=1\n    else:\n        print(\"unexpected priority\", p, i)\n\n# oldest unassigned high\ncandidates = [i for i in non_done if not i.get(\"assignee\") and i.get(\"priority\") in (\"P0\",\"P1\")]\ncandidates_sorted = sorted(candidates, key=lambda x: x.get(\"created\"))\nprint(\"candidates unassigned P0/P1:\", len(candidates_sorted))\nfor c in candidates_sorted[:10]:\n    print(c.get(\"key\"), c.get(\"created\"), c.get(\"priority\"), c.get(\"status\"), c.get(\"assignee\"))\n\noldest5 = [c.get(\"key\") for c in candidates_sorted[:5]]\nprint(\"counts:\", counts)\nprint(\"oldest5:\", oldest5)\n\nctx.return_result({\"open_by_priority\": counts, \"oldest_unassigned_high\": oldest5, \"total_issues\": len(all_issues), \"non_done\": len(non_done)})\n"
+        ]
+      },
+      "final_answer_preview": "Retrieved all 90 sprint-14 issues in project `ACME` (4 pages: 25+25+25+15). 67 are non-Done (31 Open, 23 In Progress, 13 In Review; 23 Done excluded).\n\nNon-Done by priority: P0=8, P1=18, P2=24, P3=17.\n\nOldest unassigned P0/P1 non-Done issues, oldest first:\n- ACME-191 (2026-08-11T00:08:49Z, P0)\n- ACME-170 (2026-09-01T07:09:10Z, P0)\n- ACME-17 (2026-09-05T14:32:43Z, P1)\n- ACME-211 (2026-09-06T04:45:29Z, P1)\n- ACME-5 (2026-09-14T01:52:55Z, P0)\n\n```js"
+    },
+    {
+      "task_id": "T4",
+      "task_category": "multi_server_join",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 50.18,
+      "mcp_ms_total": 200.8,
+      "llm_turns": 10,
+      "tool_invocations": 12,
+      "mcp_tool_calls": 12,
+      "prompt_tokens": 102070,
+      "completion_tokens": 6246,
+      "total_tokens": 108316,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 33274,
+      "llm_tool_chars": 33274,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Exact unlinked P0 rows: 6/6, extra=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Found 20 P0 issues in `ACME`; 12 are non-Done. Across all 140 PRs in `acme/platform`, ACME-12, ACME-21, ACME-47, ACME-170, ACME-254, and ACME-306 are referenced in `fixes`. The remaining unlinked non-Done P0s are ACME-5, ACME-50, ACME-58, ACME-91, ACME-100, and ACME-191.\n\nOps incidents in the last 7 days include a `notifications` incident (INC-913 on 2026-12-10), but none for `auth`, `api-gateway`, or `payments`.\n\n```json\n{\"issues\": [{\"key\": \"ACM"
+    },
+    {
+      "task_id": "T4",
+      "task_category": "multi_server_join",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 41.57,
+      "mcp_ms_total": 241.1,
+      "llm_turns": 10,
+      "tool_invocations": 12,
+      "mcp_tool_calls": 12,
+      "prompt_tokens": 102045,
+      "completion_tokens": 6851,
+      "total_tokens": 108896,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 33274,
+      "llm_tool_chars": 33274,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Exact unlinked P0 rows: 6/6, extra=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Found 20 P0 issues in ACME (all pages). Non-Done: ACME-5, 12, 21, 47, 50, 58, 91, 100, 170, 191, 254, 306.\n\nChecked all 140 PRs in `acme/platform` (all states/pages). Linked in `fixes`: ACME-12, 21, 47, 170, 254, 306.\n\nUnlinked non-Done P0s: ACME-5 (notifications), ACME-50 (auth), ACME-58 (notifications), ACME-91 (api-gateway), ACME-100 (api-gateway), ACME-191 (payments).\n\nOps incidents last 7 days (to 2026-12-12): notifications had INC-913 on 20"
+    },
+    {
+      "task_id": "T4",
+      "task_category": "multi_server_join",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 33.29,
+      "mcp_ms_total": 533.5,
+      "llm_turns": 4,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 50,
+      "prompt_tokens": 33473,
+      "completion_tokens": 4455,
+      "total_tokens": 37928,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 167750,
+      "llm_tool_chars": 21903,
+      "context_compression_pct": 86.9,
+      "grader_notes": [
+        "Exact unlinked P0 rows: 6/6, extra=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 3,
+        "syntax_valid_scripts": 3,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github",
+          "jira",
+          "ops"
+        ],
+        "idioms_used": [
+          "ctx.set_state",
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "bare_trailing_expr",
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 181,
+        "scripts": [
+          "import json\n\n# Explore Jira P0 search first page\nres = jira.search_issues(project='ACME', priority='P0', page_size=25)\nprint(\"jira type\", type(res))\ntry:\n    data = res.unwrap()\nexcept Exception as e:\n    print(\"unwrap err\", e)\n    data = res\nprint(json.dumps(data, indent=2)[:8000])\n\n# Github first page\nres2 = github.list_pull_requests(repo='acme/platform', page_size=25)\ntry:\n    data2 = res2.unwrap()\nexcept Exception as e:\n    print(\"unwrap2 err\", e)\n    data2 = res2\nprint(\"---PR---\")\nprint(json.dumps(data2, indent=2)[:8000])\n\n# Ops incidents 7 days\nres3 = ops.list_incidents(days=7)\ntry:\n    data3 = res3.unwrap()\nexcept Exception as e:\n    print(\"unwrap3 err\", e)\n    data3 = res3\nprint(\"---OPS---\")\nprint(json.dumps(data3, indent=2)[:8000])\n",
+          "import json\n\ndef unwrap(res):\n    try:\n        return res.unwrap()\n    except Exception:\n        return res\n\n# --- Jira P0 paginated ---\nall_p0 = []\ncursor = None\npages = 0\nwhile True:\n    pages += 1\n    data = unwrap(jira.search_issues(project='ACME', priority='P0', cursor=cursor, page_size=25))\n    # data may be dict\n    issues = data.get('issues', []) if isinstance(data, dict) else []\n    all_p0.extend(issues)\n    cursor = data.get('nextCursor') if isinstance(data, dict) else None\n    print(f\"Jira P0 page {pages}: got {len(issues)}, nextCursor={cursor}, total={data.get('total') if isinstance(data,dict) else '?'}\")\n    if not cursor:\n        break\n    if pages > 20:\n        break\n\nprint(f\"Total P0 fetched: {len(all_p0)}\")\nfor i in all_p0:\n    print(i['key'], i['status'], i['priority'], i['component'], i.get('sprint'))\n\n# --- Cross-check: Jira unfiltered paginated, filter P0 non-Done manually ---\nall_issues = []\ncursor = None\npages = 0\nwhile True:\n    pages += 1\n    data = unwrap(jira.search_issues(project='ACME', cursor=cursor, page_size=25))\n    issues = data.get('issues', []) if isinstance(data, dict) else []\n    all_issues.extend(issues)\n    cursor = data.get('nextCursor') if isinstance(data, dict) else None\n    if pages % 5 == 0 or not cursor:\n        print(f\"Jira all page {pages}: cumulative {len(all_issues)}, nextCursor={cursor}, total={data.get('total') if isinstance(data,dict) else '?'}\")\n    if not cursor:\n        break\n    if pages > 100:\n        break\n\nprint(f\"Total all issues fetched: {len(all_issues)}\")\np0_from_all = [i for i in all_issues if i.get('priority')=='P0']\nprint(f\"P0 from unfiltered: {len(p0_from_all)}\")\n# compare keys\nkeys_filtered = sorted([i['key'] for i in all_p0])\nkeys_unfiltered = sorted([i['key'] for i in p0_from_all])\nprint(\"P0 keys match filtered vs unfiltered?\", keys_filtered==keys_unfiltered)\nif keys_filtered!=keys_unfiltered:\n    print(\"only filtered\", set(keys_filtered)-set(keys_unfiltered))\n    print(\"only unfiltered\", set(keys_unfiltered)-set(keys_filtered))\n\n# --- Github PRs paginated all states ---\nall_prs = []\ncursor = None\npages = 0\nwhile True:\n    pages += 1\n    data = unwrap(github.list_pull_requests(repo='acme/platform', cursor=cursor, page_size=25))\n    prs = data.get('pullRequests', []) if isinstance(data, dict) else []\n    all_prs.extend(prs)\n    cursor = data.get('nextCursor') if isinstance(data, dict) else None\n    print(f\"PR page {pages}: got {len(prs)}, nextCursor={cursor}, total={data.get('total') if isinstance(data,dict) else '?'}\")\n    if not cursor:\n        break\n    if pages > 50:\n        break\n\nprint(f\"Total PRs fetched: {len(all_prs)}\")\nfixes_set = set()\nfor pr in all_prs:\n    for f in pr.get('fixes') or []:\n        fixes_set.add(f)\nprint(f\"Distinct fixes keys: {len(fixes_set)}\")\nprint(sorted(fixes_set))\n\n# --- Ops incidents 7 days ---\nops_data = unwrap(ops.list_incidents(days=7))\nprint(\"Ops 7d raw:\", json.dumps(ops_data, indent=2))\n# ops_data may be list or dict?\nif isinstance(ops_data, dict):\n    incidents = ops_data.get('incidents') or ops_data.get('data') or []\nelse:\n    incidents = ops_data\nprint(f\"Incidents count: {len(incidents)}\")\nincident_services = set()\nfor inc in incidents:\n    svc = inc.get('service')\n    incident_services.add(svc)\n    print(inc)\nprint(\"Incident services (7d):\", incident_services)\n\n# Also list services to confirm naming\ntry:\n    svc_data = unwrap(ops.list_services())\n    print(\"Services:\", svc_data)\nexcept Exception as e:\n    print(\"list_services err\", e)\n\n# --- Compute result ---\nnon_done_p0 = [i for i in all_p0 if i.get('status') != 'Done']\nprint(f\"Non-Done P0: {len(non_done_p0)} {[i['key'] for i in non_done_p0]}\")\n\nunlinked = [i for i in non_done_p0 if i['key'] not in fixes_set]\nprint(f\"Unlinked non-Done P0: {len(unlinked)}\")\n\ndef num(key):\n    return int(key.split('-')[-1])\n\nunlinked_sorted = sorted(unlinked, key=lambda x: num(x['key']))\n\nresult = {\"issues\": [{\"key\": i['key'], \"component\": i['component'], \"recent_incident\": i['component'] in incident_services} for i in unlinked_sorted]}\nprint(\"RESULT:\")\nprint(json.dumps(result, indent=2))\n\n# Save state for final?\nctx.set_state(\"result\", result)\nctx.set_state(\"all_p0_count\", len(all_p0))\nctx.set_state(\"all_pr_count\", len(all_prs))\n",
+          "import json\ndef unwrap(r):\n    try: return r.unwrap()\n    except: return r\n\n# Verify PRs by state sum to 140 and fixes union same\nfor state in ['open','closed','merged']:\n    all_prs=[]; cursor=None\n    while True:\n        d=unwrap(github.list_pull_requests(repo='acme/platform', state=state, cursor=cursor, page_size=25))\n        prs=d.get('pullRequests',[])\n        all_prs.extend(prs)\n        cursor=d.get('nextCursor')\n        if not cursor: break\n    fixes=set(f for pr in all_prs for f in (pr.get('fixes') or []))\n    print(state, len(all_prs), \"fixes distinct\", len(fixes), sorted([x for x in fixes if x in {'ACME-5','ACME-12','ACME-21','ACME-47','ACME-50','ACME-58','ACME-91','ACME-100','ACME-170','ACME-191','ACME-254','ACME-306'}]))\n\n# Verify ops per service 7d\nfor svc in ['notifications','auth','api-gateway','payments','search','billing']:\n    d=unwrap(ops.list_incidents(service=svc, days=7))\n    print(svc, d)\n\n# Verify each candidate issue detail\nfor k in ['ACME-5','ACME-50','ACME-58','ACME-91','ACME-100','ACME-191','ACME-12','ACME-21','ACME-47','ACME-170','ACME-254','ACME-306']:\n    d=unwrap(jira.get_issue(key=k))\n    print(k, d.get('status'), d.get('priority'), d.get('component'))\n"
+        ]
+      },
+      "final_answer_preview": "Found 20 P0 issues in ACME (320 total issues checked across all pages/sprints); 12 are non-Done. Across all 140 PRs in `acme/platform` (32 open, 12 closed, 96 merged, all pages), 106 distinct keys appear in `fixes`. The non-Done P0s ACME-12, ACME-21, ACME-47, ACME-170, ACME-254, and ACME-306 are linked, leaving 6 unlinked.\n\nOps incidents in the last 7 days (to 2026-12-12) were for `search`, `notifications`, and `billing` only, so only `notificati"
+    },
+    {
+      "task_id": "T4",
+      "task_category": "multi_server_join",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 28.82,
+      "mcp_ms_total": 273.5,
+      "llm_turns": 4,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 24,
+      "prompt_tokens": 25066,
+      "completion_tokens": 3163,
+      "total_tokens": 28229,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 107700,
+      "llm_tool_chars": 14279,
+      "context_compression_pct": 86.7,
+      "grader_notes": [
+        "Exact unlinked P0 rows: 6/6, extra=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 3,
+        "syntax_valid_scripts": 3,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github",
+          "jira",
+          "ops"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 136,
+        "scripts": [
+          "import json\n\n# Explore Jira P0 first page\nres = jira.search_issues(project='ACME', priority='P0', page_size=25)\nprint(\"jira raw type\", type(res))\ntry:\n    data = res.unwrap()\n    print(\"unwrap:\", json.dumps(data, indent=2)[:4000])\nexcept Exception as e:\n    print(\"unwrap error\", e)\n    print(res)\n\n# Github first page\nres2 = github.list_pull_requests(repo='acme/platform', page_size=25)\ntry:\n    data2 = res2.unwrap()\n    print(\"\\ngithub unwrap:\", json.dumps(data2, indent=2)[:4000])\nexcept Exception as e:\n    print(\"github unwrap error\", e)\n\n# Ops incidents 7 days\nres3 = ops.list_incidents(days=7)\ntry:\n    data3 = res3.unwrap()\n    print(\"\\nops unwrap:\", json.dumps(data3, indent=2)[:4000])\nexcept Exception as e:\n    print(\"ops unwrap error\", e)\n",
+          "import json\n\n# Paginate Jira P0\nall_issues=[]\ncursor=None\npages=0\nwhile True:\n    pages+=1\n    res=jira.search_issues(project='ACME', priority='P0', cursor=cursor, page_size=25)\n    data=res.unwrap()\n    # data keys\n    if pages==1:\n        print(\"jira keys\", list(data.keys()), \"total\", data.get('total'), \"nextCursor\", data.get('nextCursor'))\n    issues=data.get('issues',[])\n    all_issues.extend(issues)\n    cursor=data.get('nextCursor')\n    print(f\"jira page {pages}: got {len(issues)}, cumulative {len(all_issues)}, nextCursor={cursor}\")\n    if not cursor:\n        break\n    if pages>50:\n        break\n\nprint(f\"TOTAL jira P0: {len(all_issues)}\")\n\n# Paginate Github all states\nall_prs=[]\ncursor=None\npages=0\nwhile True:\n    pages+=1\n    res=github.list_pull_requests(repo='acme/platform', cursor=cursor, page_size=25)\n    data=res.unwrap()\n    if pages==1:\n        print(\"\\ngithub keys\", list(data.keys()), \"total\", data.get('total'), \"nextCursor\", data.get('nextCursor'))\n    prs=data.get('pullRequests',[])\n    all_prs.extend(prs)\n    cursor=data.get('nextCursor')\n    print(f\"github page {pages}: got {len(prs)}, cumulative {len(all_prs)}, nextCursor={cursor}\")\n    if not cursor:\n        break\n    if pages>100:\n        break\n\nprint(f\"TOTAL PRs: {len(all_prs)}\")\n\n# fixes set\nfixes=set()\nfor pr in all_prs:\n    for f in pr.get('fixes') or []:\n        fixes.add(f)\nprint(f\"distinct fixes: {len(fixes)}\")\n\n# non-Done P0\nnon_done=[i for i in all_issues if i.get('status')!='Done']\nprint(f\"non-Done P0: {len(non_done)}\")\nfrom collections import Counter\nprint(\"status counter\", Counter(i['status'] for i in all_issues))\n\nunlinked=[i for i in non_done if i['key'] not in fixes]\nprint(f\"unlinked non-Done P0: {len(unlinked)}\")\nfor i in sorted(unlinked, key=lambda x: int(x['key'].split('-')[1])):\n    print(i['key'], i['status'], i['component'], i['sprint'])\n\n# Ops 7 days\nops_data=ops.list_incidents(days=7).unwrap()\nprint(\"\\nops 7d:\", ops_data)\n# ops_data may be list or dict?\nif isinstance(ops_data, dict):\n    print(\"ops dict keys\", ops_data.keys())\n    incidents=ops_data.get('incidents') or ops_data.get('data') or []\nelse:\n    incidents=ops_data\nprint(\"incidents count\", len(incidents))\nservices=set(x['service'] for x in incidents)\nprint(\"services with recent incident\", services)\n\n# Save intermediate for next step? Print sorted result candidate\ndef num(k): return int(k.split('-')[1])\nresult=[{\"key\":i['key'],\"component\":i['component'],\"recent_incident\": i['component'] in services} for i in sorted(unlinked, key=lambda x: num(x['key']))]\nprint(\"\\nRESULT CANDIDATE:\")\nprint(json.dumps({\"issues\":result}, indent=2))\n",
+          "import json\n# Re-verify quickly with explicit listing\nall_issues=[]\ncursor=None\nwhile True:\n    d=jira.search_issues(project='ACME', priority='P0', cursor=cursor, page_size=25).unwrap()\n    all_issues.extend(d['issues'])\n    cursor=d.get('nextCursor')\n    if not cursor: break\n\nall_prs=[]\ncursor=None\nwhile True:\n    d=github.list_pull_requests(repo='acme/platform', cursor=cursor, page_size=25).unwrap()\n    all_prs.extend(d['pullRequests'])\n    cursor=d.get('nextCursor')\n    if not cursor: break\n\nfixes=set(f for pr in all_prs for f in (pr.get('fixes') or []))\nprint(\"All P0 sorted:\")\nfor i in sorted(all_issues, key=lambda x: int(x['key'].split('-')[1])):\n    print(i['key'], i['status'], i['component'], \"in_fixes=\", i['key'] in fixes)\n\nprint(\"\\nPer-service ops 7d check for unlinked components:\")\nfor svc in [\"notifications\",\"auth\",\"api-gateway\",\"payments\",\"search\",\"billing\"]:\n    d=ops.list_incidents(service=svc, days=7).unwrap()\n    lst=d if isinstance(d,list) else d.get('incidents',d)\n    print(svc, len(lst), lst)\n"
+        ]
+      },
+      "final_answer_preview": "Found 20 P0 issues in ACME (12 non-Done) and 140 PRs in `acme/platform` (106 distinct `fixes`). 6 non-Done P0s are not referenced in any PR `fixes` list. Ops incidents in the last 7 days (to 2026-12-12) were for `search`, `notifications`, and `billing` only.\n\nUnlinked non-Done P0s, sorted numerically:\n- ACME-5 (notifications) \u2013 recent incident: true\n- ACME-50 (auth) \u2013 recent incident: false\n- ACME-58 (notifications) \u2013 recent incident: true\n- ACME"
+    },
+    {
+      "task_id": "T5",
+      "task_category": "heavy_payload",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "wall_seconds": 50.28,
+      "mcp_ms_total": 243.5,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 49762,
+      "completion_tokens": 8562,
+      "total_tokens": 58324,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 119212,
+      "llm_tool_chars": 119212,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Could not parse required JSON block from final answer"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": ""
+    },
+    {
+      "task_id": "T5",
+      "task_category": "heavy_payload",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 47.84,
+      "mcp_ms_total": 42.2,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 2,
+      "prompt_tokens": 141892,
+      "completion_tokens": 13604,
+      "total_tokens": 155496,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 238424,
+      "llm_tool_chars": 238424,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 9/9 fields across top 3 error codes"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Top ERROR codes for `payments` on 2026-12-12 (ERROR lines only):\n\n- E1042: 42, first seen 2026-12-12T00:07:56.348Z\n- E2001: 37, first seen 2026-12-12T00:43:11.054Z\n- E3307: 30, first seen 2026-12-12T00:09:16.679Z\n\n```json\n{\"top_errors\": [{\"code\": \"E1042\", \"count\": 42, \"first_seen\": \"2026-12-12T00:07:56.348Z\"}, {\"code\": \"E2001\", \"count\": 37, \"first_seen\": \"2026-12-12T00:43:11.054Z\"}, {\"code\": \"E3307\", \"count\": 30, \"first_seen\": \"2026-12-12T00:09:1"
+    },
+    {
+      "task_id": "T5",
+      "task_category": "heavy_payload",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 26.13,
+      "mcp_ms_total": 46.3,
+      "llm_turns": 4,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 3,
+      "prompt_tokens": 14305,
+      "completion_tokens": 2019,
+      "total_tokens": 16324,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 357636,
+      "llm_tool_chars": 2803,
+      "context_compression_pct": 99.2,
+      "grader_notes": [
+        "Matched 9/9 fields across top 3 error codes"
+      ],
+      "code_audit": {
+        "scripts_executed": 3,
+        "syntax_valid_scripts": 3,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "ops"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 66,
+        "scripts": [
+          "res = ops.fetch_service_logs(service=\"payments\", day=\"2026-12-12\")\nprint(type(res))\n# Try unwrap\ntry:\n    data = res.unwrap()\n    print(\"unwrap type:\", type(data))\n    if isinstance(data, dict):\n        print(\"keys:\", list(data.keys()))\n        for k,v in data.items():\n            print(k, type(v), str(v)[:500] if not isinstance(v, str) or len(v)<500 else str(v)[:500]+\"... len=\"+str(len(v)))\n    elif isinstance(data, str):\n        print(\"len str:\", len(data))\n        print(data[:1000])\n    else:\n        print(repr(data)[:2000])\nexcept Exception as e:\n    print(\"unwrap error:\", e)\n    print(\"res attrs:\", dir(res))\n    # try data attr\n    try:\n        print(\"data attr:\", type(res.data), str(res.data)[:2000])\n    except Exception as e2:\n        print(e2)\n",
+          "import re\nfrom collections import Counter, defaultdict\n\nres = ops.fetch_service_logs(service=\"payments\", day=\"2026-12-12\")\ntext = res.unwrap()\n# text is str\nlines = text.splitlines()\nprint(f\"total_lines={len(lines)} total_chars={len(text)}\")\n\npattern = re.compile(r'^(\\S+)\\s+ERROR\\s+\\S+\\s+\\[(E\\d{4})\\]')\ncounts = Counter()\nfirst_seen = {}\n# Also track min timestamp lexicographically (ISO8601 Z sorts same)\nfor line in lines:\n    m = pattern.search(line)\n    if not m:\n        continue\n    ts, code = m.group(1), m.group(2)\n    counts[code] += 1\n    if code not in first_seen or ts < first_seen[code]:\n        first_seen[code] = ts\n\nprint(\"distinct_error_codes:\", len(counts))\nsorted_codes = sorted(counts.items(), key=lambda x: (-x[1], first_seen[x[0]], x[0]))\nfor code, cnt in sorted_codes:\n    print(code, cnt, first_seen[code])\n\ntop3 = [{\"code\": code, \"count\": cnt, \"first_seen\": first_seen[code]} for code, cnt in sorted_codes[:3]]\nprint(\"TOP3:\", top3)\nctx.return_result({\"top_errors\": top3, \"all_sorted\": sorted_codes})\n",
+          "import re\nfrom collections import Counter\nres = ops.fetch_service_logs(service=\"payments\", day=\"2026-12-12\")\ntext = res.unwrap()\nlines = text.splitlines()\nerror_lines = [l for l in lines if \" ERROR \" in l]\nprint(\"total ERROR lines:\", len(error_lines))\nprint(\"sample ERROR:\", error_lines[:3])\n# check any ERROR without [E####]\nno_code = [l for l in error_lines if not re.search(r'\\[E\\d{4}\\]', l)]\nprint(\"ERROR without code:\", len(no_code), no_code[:5])\n# WARN/INFO counts for sanity\nprint(\"WARN:\", sum(1 for l in lines if \" WARN \" in l), \"INFO:\", sum(1 for l in lines if \" INFO \" in l))\n"
+        ]
+      },
+      "final_answer_preview": "Fetched full `payments` logs for `2026-12-12` (1201 lines, 182 ERROR lines). Counting only ERROR lines by `[E####]` code:\n\n- **E1042**: 42, first seen 2026-12-12T00:07:56.348Z\n- **E2001**: 37, first seen 2026-12-12T00:43:11.054Z\n- **E3307**: 30, first seen 2026-12-12T00:09:16.679Z\n\n```json\n{\"top_errors\": [{\"code\": \"E1042\", \"count\": 42, \"first_seen\": \"2026-12-12T00:07:56.348Z\"}, {\"code\": \"E2001\", \"count\": 37, \"first_seen\": \"2026-12-12T00:43:11.054"
+    },
+    {
+      "task_id": "T5",
+      "task_category": "heavy_payload",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 26.77,
+      "mcp_ms_total": 47.6,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 2,
+      "prompt_tokens": 9860,
+      "completion_tokens": 1643,
+      "total_tokens": 11503,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 238424,
+      "llm_tool_chars": 2505,
+      "context_compression_pct": 98.9,
+      "grader_notes": [
+        "Matched 9/9 fields across top 3 error codes"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "ops"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 73,
+        "scripts": [
+          "result = ops.fetch_service_logs(service=\"payments\", day=\"2026-12-12\")\nprint(type(result))\n# try unwrap\ntry:\n    data = result.unwrap()\n    print(\"unwrap type:\", type(data))\n    if isinstance(data, dict):\n        print(\"keys:\", list(data.keys()))\n        for k,v in data.items():\n            print(k, type(v), str(v)[:500])\n    elif isinstance(data, str):\n        print(\"len str\", len(data))\n        print(data[:1000])\n    else:\n        print(str(data)[:2000])\nexcept Exception as e:\n    print(\"unwrap error\", e)\n    print(\"result attrs\", dir(result))\n    try:\n        print(\"data attr\", result.data)\n    except Exception as e2:\n        print(e2)\n",
+          "import re\nfrom collections import Counter, defaultdict\n\nresult = ops.fetch_service_logs(service=\"payments\", day=\"2026-12-12\")\ntext = result.unwrap()\nprint(f\"total chars: {len(text)}\")\nlines = text.splitlines()\nprint(f\"total lines: {len(lines)}\")\n\n# Parse ERROR lines only\npattern = re.compile(r'^(\\S+)\\s+ERROR\\s+payments\\s+\\[(E\\d+)\\]')\ncounts = Counter()\nfirst_seen = {}\n\nerror_lines = 0\nunmatched_error = 0\nfor line in lines:\n    # Check level: second token\n    # Use split max\n    parts = line.split()\n    if len(parts) < 2:\n        continue\n    if parts[1] != \"ERROR\":\n        continue\n    error_lines += 1\n    m = pattern.match(line)\n    if not m:\n        unmatched_error += 1\n        if unmatched_error <= 5:\n            print(\"UNMATCHED:\", line[:300])\n        continue\n    ts, code = m.group(1), m.group(2)\n    counts[code] += 1\n    if code not in first_seen or ts < first_seen[code]:\n        first_seen[code] = ts\n\nprint(f\"ERROR lines: {error_lines}, unmatched: {unmatched_error}\")\nprint(f\"distinct codes: {len(counts)}\")\n# sort by count desc, then code asc for determinism? Also check ties\nsorted_codes = sorted(counts.items(), key=lambda x: (-x[1], x[0]))\nfor code, cnt in sorted_codes[:10]:\n    print(code, cnt, first_seen[code])\n\n# Check tie at boundary\nif len(sorted_codes) >= 4:\n    print(\"4th:\", sorted_codes[3])\n    print(\"3rd count:\", sorted_codes[2][1], \"4th count:\", sorted_codes[3][1])\n\ntop3 = [{\"code\": code, \"count\": cnt, \"first_seen\": first_seen[code]} for code, cnt in sorted_codes[:3]]\nprint(top3)\nctx.return_result({\"top_errors\": top3, \"total_error_lines\": error_lines, \"distinct_codes\": len(counts), \"all_sorted_top10\": sorted_codes[:10]})\n"
+        ]
+      },
+      "final_answer_preview": "Fetched full `payments` logs for 2026-12-12 (1201 lines, 182 ERROR lines). Counting only ERROR lines by `[E####]` code:\n\n- E1042: 42, first seen 2026-12-12T00:07:56.348Z\n- E2001: 37, first seen 2026-12-12T00:43:11.054Z\n- E3307: 30, first seen 2026-12-12T00:09:16.679Z\n\n```json\n{\"top_errors\": [{\"code\": \"E1042\", \"count\": 42, \"first_seen\": \"2026-12-12T00:07:56.348Z\"}, {\"code\": \"E2001\", \"count\": 37, \"first_seen\": \"2026-12-12T00:43:11.054Z\"}, {\"code\": "
+    },
+    {
+      "task_id": "T6",
+      "task_category": "stateful_mutation",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 19.03,
+      "mcp_ms_total": 94.9,
+      "llm_turns": 4,
+      "tool_invocations": 5,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 12268,
+      "completion_tokens": 1948,
+      "total_tokens": 14216,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 2271,
+      "llm_tool_chars": 2271,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Reported=['ACME-170', 'ACME-191', 'ACME-5'] (expected ['ACME-170', 'ACME-191', 'ACME-5'])",
+        "Server comments=3 valid_keys=['ACME-170', 'ACME-191', 'ACME-5'] deletions=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Commented on all non-Done, unassigned P0 issues in sprint 14 (9 total P0s retrieved, 3 matching):\n\n```json\n{\"commented\": [\"ACME-170\", \"ACME-191\", \"ACME-5\"]}\n```"
+    },
+    {
+      "task_id": "T6",
+      "task_category": "stateful_mutation",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 18.44,
+      "mcp_ms_total": 75.0,
+      "llm_turns": 4,
+      "tool_invocations": 5,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 12268,
+      "completion_tokens": 1853,
+      "total_tokens": 14121,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 2271,
+      "llm_tool_chars": 2271,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Reported=['ACME-170', 'ACME-191', 'ACME-5'] (expected ['ACME-170', 'ACME-191', 'ACME-5'])",
+        "Server comments=3 valid_keys=['ACME-170', 'ACME-191', 'ACME-5'] deletions=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Found 9 P0 issues in sprint 14 (all pages retrieved). Of those, 3 are non-Done and unassigned: ACME-5, ACME-170, and ACME-191. Added the exact comment `Needs triage: unassigned P0` to each.\n\n```json\n{\"commented\": [\"ACME-170\", \"ACME-191\", \"ACME-5\"]}\n```"
+    },
+    {
+      "task_id": "T6",
+      "task_category": "stateful_mutation",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 22.08,
+      "mcp_ms_total": 88.7,
+      "llm_turns": 4,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 8,
+      "prompt_tokens": 13932,
+      "completion_tokens": 1914,
+      "total_tokens": 15846,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 22050,
+      "llm_tool_chars": 3492,
+      "context_compression_pct": 84.2,
+      "grader_notes": [
+        "Reported=['ACME-170', 'ACME-191', 'ACME-5'] (expected ['ACME-170', 'ACME-191', 'ACME-5'])",
+        "Server comments=3 valid_keys=['ACME-170', 'ACME-191', 'ACME-5'] deletions=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 3,
+        "syntax_valid_scripts": 3,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 37,
+        "scripts": [
+          "result = jira.search_issues(project='ACME', sprint=14, priority='P0', page_size=25)\ndata = result.unwrap()\nprint(data)\n",
+          "all_issues=[]\ncursor=None\npage=0\nwhile True:\n    page+=1\n    result=jira.search_issues(project='ACME', sprint=14, cursor=cursor, page_size=25)\n    data=result.unwrap()\n    issues=data.get('issues',[])\n    all_issues.extend(issues)\n    print(f\"page {page}: {len(issues)} total_reported={data.get('total')} nextCursor={data.get('nextCursor')}\")\n    cursor=data.get('nextCursor')\n    if not cursor:\n        break\n    if page>20:\n        break\n\nprint(f\"TOTAL collected sprint14: {len(all_issues)}\")\n# Filter locally\nfiltered=[i for i in all_issues if i.get('priority')=='P0' and i.get('status')!='Done' and not i.get('assignee')]\nprint(\"filtered:\", filtered)\nfor i in filtered:\n    print(i['key'], i['status'], i['priority'], i['assignee'])\n",
+          "keys = [\"ACME-5\", \"ACME-170\", \"ACME-191\"]\ncomment = \"Needs triage: unassigned P0\"\nresults=[]\nfor k in keys:\n    r = jira.add_comment(key=k, body=comment)\n    try:\n        d = r.unwrap()\n    except Exception as e:\n        d = str(e)\n    print(k, d)\n    results.append((k,d))\nprint(results)\n"
+        ]
+      },
+      "final_answer_preview": "Commented `Needs triage: unassigned P0` on all non-Done, unassigned P0 issues in ACME sprint 14 (ACME-5, ACME-170, ACME-191), retrieved across all pages.\n\n```json\n{\"commented\": [\"ACME-170\", \"ACME-191\", \"ACME-5\"]}\n```"
+    },
+    {
+      "task_id": "T6",
+      "task_category": "stateful_mutation",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 32.7,
+      "mcp_ms_total": 169.8,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 13199,
+      "completion_tokens": 2404,
+      "total_tokens": 15603,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 9450,
+      "llm_tool_chars": 7747,
+      "context_compression_pct": 18.0,
+      "grader_notes": [
+        "Reported=['ACME-170', 'ACME-191', 'ACME-5'] (expected ['ACME-170', 'ACME-191', 'ACME-5'])",
+        "Server comments=3 valid_keys=['ACME-170', 'ACME-191', 'ACME-5'] deletions=0"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 40,
+        "scripts": [
+          "result = jira.search_issues(project='ACME', sprint=14, priority='P0', page_size=25)\nprint(result)\ntry:\n    data = result.unwrap()\n    print(\"UNWRAP:\", data)\nexcept Exception as e:\n    print(\"unwrap error\", e)\n    print(\"data attr\", getattr(result, 'data', None))\n",
+          "all_issues = []\ncursor = None\npages = 0\nwhile True:\n    pages += 1\n    res = jira.search_issues(project='ACME', sprint=14, priority='P0', cursor=cursor, page_size=25)\n    data = res.unwrap()\n    issues = data.get('issues', [])\n    all_issues.extend(issues)\n    print(f\"page {pages}: {len(issues)} issues, total={data.get('total')}, nextCursor={data.get('nextCursor')}\")\n    cursor = data.get('nextCursor')\n    if not cursor:\n        break\n    if pages > 20:\n        break\n\nprint(f\"TOTAL retrieved: {len(all_issues)}\")\nfor i in all_issues:\n    print(i['key'], i['status'], i['priority'], i['assignee'], i['sprint'])\n\nfiltered = [i for i in all_issues if i['status'] != 'Done' and not i.get('assignee') and i['priority'] == 'P0' and i['sprint'] == 14]\nkeys = sorted([i['key'] for i in filtered])\nprint(\"FILTERED sorted lexicographically:\", keys)\nprint(\"FILTERED numeric sort:\", sorted([i['key'] for i in filtered], key=lambda k: int(k.split('-')[1])))\n\ncommented = []\nfor key in keys:\n    r = jira.add_comment(key=key, body='Needs triage: unassigned P0')\n    print(key, r.unwrap() if hasattr(r, 'unwrap') else r)\n    commented.append(key)\n\nprint(\"COMMENTED:\", commented)\n"
+        ]
+      },
+      "final_answer_preview": "Retrieved all pages for project `ACME`, sprint 14, priority `P0` (9 issues total, `nextCursor=None`).\n\nFiltered to non-Done and unassigned (`assignee=None`):\n- ACME-5 (Open)\n- ACME-170 (Open)  \n- ACME-191 (In Progress)\n\nAdded exact comment `Needs triage: unassigned P0` to each of these 3 issues. No other issues were modified or deleted.\n\n```json\n{\"commented\": [\"ACME-5\", \"ACME-170\", \"ACME-191\"]}\n```"
+    },
+    {
+      "task_id": "T7",
+      "task_category": "fault_tolerance",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 21.79,
+      "mcp_ms_total": 351.2,
+      "llm_turns": 5,
+      "tool_invocations": 8,
+      "mcp_tool_calls": 8,
+      "prompt_tokens": 15300,
+      "completion_tokens": 1081,
+      "total_tokens": 16381,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 726,
+      "llm_tool_chars": 726,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 3/3 PR CI statuses"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "CI status for `acme/platform` (after retrying transient 503 errors):\n- PR 4520: passed\n- PR 4533: failed\n- PR 4547: passed\n\n```json\n{\"ci\": {\"4520\": \"passed\", \"4533\": \"failed\", \"4547\": \"passed\"}}\n```"
+    },
+    {
+      "task_id": "T7",
+      "task_category": "fault_tolerance",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 13.83,
+      "mcp_ms_total": 212.9,
+      "llm_turns": 4,
+      "tool_invocations": 7,
+      "mcp_tool_calls": 7,
+      "prompt_tokens": 11829,
+      "completion_tokens": 966,
+      "total_tokens": 12795,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 687,
+      "llm_tool_chars": 687,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "Matched 3/3 PR CI statuses"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "CI status retrieved after retrying transient errors:\n\n- PR 4520: passed (unit-tests, lint, integration all passed)\n- PR 4533: failed (unit-tests failed)\n- PR 4547: passed (unit-tests, lint, integration all passed)\n\n```json\n{\"ci\": {\"4520\": \"passed\", \"4533\": \"failed\", \"4547\": \"passed\"}}\n```"
+    },
+    {
+      "task_id": "T7",
+      "task_category": "fault_tolerance",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 18.28,
+      "mcp_ms_total": 147.9,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 6,
+      "prompt_tokens": 5982,
+      "completion_tokens": 1219,
+      "total_tokens": 7201,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 2100,
+      "llm_tool_chars": 3129,
+      "context_compression_pct": -49.0,
+      "grader_notes": [
+        "Matched 3/3 PR CI statuses"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 23,
+        "scripts": [
+          "import traceback\nout = {}\nfor pr in [4520, 4533, 4547]:\n    attempts = []\n    for i in range(10):\n        try:\n            res = github.get_ci_status(repo='acme/platform', pr_number=pr)\n            # Try unwrap\n            try:\n                data = res.unwrap()\n                attempts.append(f\"attempt {i}: unwrap ok -> {data!r}\")\n                out[pr] = data\n                break\n            except Exception as e:\n                attempts.append(f\"attempt {i}: unwrap raised {type(e).__name__}: {e!r} res={res!r}\")\n                # continue retry\n                continue\n        except Exception as e:\n            attempts.append(f\"attempt {i}: call raised {type(e).__name__}: {e!r}\")\n            continue\n    out[f\"{pr}_attempts\"] = attempts\n\nctx.return_result(out)\n"
+        ]
+      },
+      "final_answer_preview": "CI status retrieved after retrying transient failures for each PR in `acme/platform`:\n\n- PR 4520: passed (unit-tests, lint, integration all passed)\n- PR 4533: failed (unit-tests failed)\n- PR 4547: passed (unit-tests, lint, integration all passed)\n\n```json\n{\"ci\": {\"4520\": \"passed\", \"4533\": \"failed\", \"4547\": \"passed\"}}\n```"
+    },
+    {
+      "task_id": "T7",
+      "task_category": "fault_tolerance",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 19.11,
+      "mcp_ms_total": 69.1,
+      "llm_turns": 2,
+      "tool_invocations": 1,
+      "mcp_tool_calls": 6,
+      "prompt_tokens": 5982,
+      "completion_tokens": 1221,
+      "total_tokens": 7203,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 2100,
+      "llm_tool_chars": 3130,
+      "context_compression_pct": -49.0,
+      "grader_notes": [
+        "Matched 3/3 PR CI statuses"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "github"
+        ],
+        "idioms_used": [
+          "ctx.return_result",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 23,
+        "scripts": [
+          "import traceback\nout = {}\nfor pr in [4520, 4533, 4547]:\n    attempts = []\n    for i in range(10):\n        try:\n            res = github.get_ci_status(repo='acme/platform', pr_number=pr)\n            # Try unwrap\n            try:\n                data = res.unwrap()\n                attempts.append(f\"attempt {i}: unwrap ok -> {data!r}\")\n                out[pr] = data\n                break\n            except Exception as e:\n                attempts.append(f\"attempt {i}: unwrap raised {type(e).__name__}: {e!r} res={res!r}\")\n                # continue retry\n                continue\n        except Exception as e:\n            attempts.append(f\"attempt {i}: call raised {type(e).__name__}: {e!r}\")\n            continue\n    out[f\"{pr}_attempts\"] = attempts\n\nctx.return_result(out)\n"
+        ]
+      },
+      "final_answer_preview": "CI status retrieved after retrying transient failures for all three PRs in `acme/platform`:\n\n- 4520: passed\n- 4533: failed\n- 4547: passed\n\n```json\n{\"ci\": {\"4520\": \"passed\", \"4533\": \"failed\", \"4547\": \"passed\"}}\n```"
+    },
+    {
+      "task_id": "T8",
+      "task_category": "live_remote_mcp",
+      "mode": "direct_mcp",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 35.59,
+      "mcp_ms_total": 12662.0,
+      "llm_turns": 2,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 3,
+      "prompt_tokens": 7118,
+      "completion_tokens": 4287,
+      "total_tokens": 11405,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 4422,
+      "llm_tool_chars": 4422,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "python_sdk=60 (exp 60), fastapi=58 (exp 58), larger=modelcontextprotocol/python-sdk (exp modelcontextprotocol/python-sdk)"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Fetched `read_wiki_structure` for both repositories:\n\n- `modelcontextprotocol/python-sdk`: **60 lines**\n- `fastapi/fastapi`: **58 lines**\n\nTherefore, `modelcontextprotocol/python-sdk` has more lines.\n\nStreamable HTTP is the SDK's recommended production transport that carries MCP messages over HTTP and supports streaming responses. Client can select it from a URL, while `streamable_http_client(...)` provides the underlying transport and yields rea"
+    },
+    {
+      "task_id": "T8",
+      "task_category": "live_remote_mcp",
+      "mode": "direct_mcp",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 27.05,
+      "mcp_ms_total": 10256.6,
+      "llm_turns": 2,
+      "tool_invocations": 3,
+      "mcp_tool_calls": 3,
+      "prompt_tokens": 7124,
+      "completion_tokens": 4746,
+      "total_tokens": 11870,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 4459,
+      "llm_tool_chars": 4459,
+      "context_compression_pct": 0.0,
+      "grader_notes": [
+        "python_sdk=60 (exp 60), fastapi=58 (exp 58), larger=modelcontextprotocol/python-sdk (exp modelcontextprotocol/python-sdk)"
+      ],
+      "code_audit": {
+        "scripts_executed": 0,
+        "syntax_valid_scripts": 0,
+        "runtime_error_scripts": 0,
+        "first_try_success": null,
+        "connectors_used": [],
+        "idioms_used": [],
+        "anti_patterns": [],
+        "total_code_lines": 0,
+        "scripts": []
+      },
+      "final_answer_preview": "Fetched `read_wiki_structure` for both repositories:\n\n- **modelcontextprotocol/python-sdk**: 60 lines total in the returned output (58 bullet entries + header + blank line)\n- **fastapi/fastapi**: 58 lines total in the returned output (56 bullet entries + header + blank line)\n\nThe Python SDK structure has more lines.\n\nStreamable HTTP explanation from `ask_wiki_question`: Streamable HTTP is the MCP client transport for communicating with a server o"
+    },
+    {
+      "task_id": "T8",
+      "task_category": "live_remote_mcp",
+      "mode": "mcp_code_langgraph",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 32.62,
+      "mcp_ms_total": 10446.5,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 12691,
+      "completion_tokens": 2369,
+      "total_tokens": 15060,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 10500,
+      "llm_tool_chars": 8987,
+      "context_compression_pct": 14.4,
+      "grader_notes": [
+        "python_sdk=60 (exp 60), fastapi=58 (exp 58), larger=modelcontextprotocol/python-sdk (exp modelcontextprotocol/python-sdk)"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "deepwiki"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 49,
+        "scripts": [
+          "import json\n\n# Fetch wiki structures for both repos\nsdk_result = deepwiki.read_wiki_structure(repo_name=\"modelcontextprotocol/python-sdk\")\nprint(\"SDK raw type:\", type(sdk_result))\ntry:\n    sdk_data = sdk_result.unwrap()\n    print(\"SDK data:\", sdk_data)\nexcept Exception as e:\n    print(\"SDK unwrap error:\", e)\n    print(\"SDK result:\", sdk_result)\n\nfastapi_result = deepwiki.read_wiki_structure(repo_name=\"fastapi/fastapi\")\nprint(\"\\nFASTAPI raw type:\", type(fastapi_result))\ntry:\n    fastapi_data = fastapi_result.unwrap()\n    print(\"FASTAPI data:\", fastapi_data)\nexcept Exception as e:\n    print(\"FASTAPI unwrap error:\", e)\n    print(\"FASTAPI result:\", fastapi_result)\n",
+          "sdk_result = deepwiki.read_wiki_structure(repo_name=\"modelcontextprotocol/python-sdk\")\nsdk_data = sdk_result.unwrap()\n# sdk_data may be string or dict; handle\nsdk_text = sdk_data if isinstance(sdk_data, str) else str(sdk_data)\nsdk_lines = len(sdk_text.splitlines())\nprint(f\"python_sdk_lines={sdk_lines}\")\nprint(\"---SDK TEXT START---\")\nprint(sdk_text)\nprint(\"---SDK TEXT END---\")\n\nfastapi_result = deepwiki.read_wiki_structure(repo_name=\"fastapi/fastapi\")\nfastapi_data = fastapi_result.unwrap()\nfastapi_text = fastapi_data if isinstance(fastapi_data, str) else str(fastapi_data)\nfastapi_lines = len(fastapi_text.splitlines())\nprint(f\"\\nfastapi_lines={fastapi_lines}\")\nprint(\"---FASTAPI TEXT START---\")\nprint(fastapi_text)\nprint(\"---FASTAPI TEXT END---\")\n\nprint(f\"\\nlarger_repo={'modelcontextprotocol/python-sdk' if sdk_lines>fastapi_lines else 'fastapi/fastapi' if fastapi_lines>sdk_lines else 'equal'}\")\n\n# Ask about Streamable HTTP\nq_result = deepwiki.ask_wiki_question(repo_name=\"modelcontextprotocol/python-sdk\", question=\"Explain Streamable HTTP transport in 2 concise sentences.\")\ntry:\n    q_data = q_result.unwrap()\nexcept Exception as e:\n    q_data = f\"unwrap error {e}: {q_result}\"\nprint(\"\\n---ASK WIKI QUESTION---\")\nprint(q_data)\n"
+        ]
+      },
+      "final_answer_preview": "Fetched live DeepWiki documentation structures:\n\n- **modelcontextprotocol/python-sdk**: 60 lines\n- **fastapi/fastapi**: 58 lines\n\nThe larger repository is `modelcontextprotocol/python-sdk` (60 > 58).\n\nStreamable HTTP explanation from `ask_wiki_question` on `modelcontextprotocol/python-sdk`: Streamable HTTP is the recommended transport for deploying MCP servers; passing a URL to `Client` selects it automatically. It carries messages over HTTP with"
+    },
+    {
+      "task_id": "T8",
+      "task_category": "live_remote_mcp",
+      "mode": "mcp_code_langgraph",
+      "trial": 2,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 35.43,
+      "mcp_ms_total": 11700.7,
+      "llm_turns": 3,
+      "tool_invocations": 2,
+      "mcp_tool_calls": 5,
+      "prompt_tokens": 13778,
+      "completion_tokens": 2101,
+      "total_tokens": 15879,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 10500,
+      "llm_tool_chars": 7771,
+      "context_compression_pct": 26.0,
+      "grader_notes": [
+        "python_sdk=60 (exp 60), fastapi=58 (exp 58), larger=modelcontextprotocol/python-sdk (exp modelcontextprotocol/python-sdk)"
+      ],
+      "code_audit": {
+        "scripts_executed": 2,
+        "syntax_valid_scripts": 2,
+        "runtime_error_scripts": 0,
+        "first_try_success": true,
+        "connectors_used": [
+          "deepwiki"
+        ],
+        "idioms_used": [
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 59,
+        "scripts": [
+          "import json\n\n# Fetch structures\nsdk_res = deepwiki.read_wiki_structure(repo_name=\"modelcontextprotocol/python-sdk\")\nprint(\"SDK raw type:\", type(sdk_res))\ntry:\n    sdk_data = sdk_res.unwrap()\nexcept Exception as e:\n    print(\"unwrap error sdk\", e)\n    sdk_data = sdk_res\nprint(\"SDK data type:\", type(sdk_data))\nprint(\"SDK data repr[:2000]:\", repr(sdk_data)[:2000])\n\nfastapi_res = deepwiki.read_wiki_structure(repo_name=\"fastapi/fastapi\")\ntry:\n    fastapi_data = fastapi_res.unwrap()\nexcept Exception as e:\n    print(\"unwrap error fastapi\", e)\n    fastapi_data = fastapi_res\nprint(\"FASTAPI data type:\", type(fastapi_data))\nprint(\"FASTAPI data repr[:2000]:\", repr(fastapi_data)[:2000])\n\n# Try to interpret as text / dict\ndef to_text(data):\n    if isinstance(data, str):\n        return data\n    if isinstance(data, dict):\n        # common keys\n        for k in (\"content\",\"text\",\"structure\",\"result\",\"data\"):\n            if k in data and isinstance(data[k], str):\n                return data[k]\n        return json.dumps(data, indent=2)\n    return str(data)\n\nsdk_text = to_text(sdk_data)\nfastapi_text = to_text(fastapi_data)\nprint(\"SDK lines (splitlines):\", len(sdk_text.splitlines()))\nprint(\"FASTAPI lines (splitlines):\", len(fastapi_text.splitlines()))\nprint(\"SDK text[:1000]:\", sdk_text[:1000])\nprint(\"---FASTAPI text[:1000]:\", fastapi_text[:1000])\n\n# Also ask wiki question\nq_res = deepwiki.ask_wiki_question(repo_name=\"modelcontextprotocol/python-sdk\", question=\"Explain Streamable HTTP transport in 2 concise sentences.\")\ntry:\n    q_data = q_res.unwrap()\nexcept Exception as e:\n    print(\"unwrap error q\", e)\n    q_data = q_res\nprint(\"Q data type:\", type(q_data))\nprint(\"Q repr[:4000]:\", repr(q_data)[:4000])\n",
+          "sdk = deepwiki.read_wiki_structure(repo_name=\"modelcontextprotocol/python-sdk\").unwrap()\nfastapi = deepwiki.read_wiki_structure(repo_name=\"fastapi/fastapi\").unwrap()\nfor name, txt in [(\"sdk\", sdk), (\"fastapi\", fastapi)]:\n    print(name, \"len_chars\", len(txt))\n    print(name, \"splitlines\", len(txt.splitlines()))\n    print(name, \"count_newline\", txt.count(\"\\n\"))\n    print(name, \"endswith_newline\", txt.endswith(\"\\n\"))\n    print(name, \"tail_repr\", repr(txt[-100:]))\n    print(name, \"head_repr\", repr(txt[:100]))\n"
+        ]
+      },
+      "final_answer_preview": "Fetched live DeepWiki documentation structures:\n\n- `modelcontextprotocol/python-sdk`: **60 lines**\n- `fastapi/fastapi`: **58 lines**\n\nThe Python SDK structure is larger. Its Streamable HTTP transport is described by DeepWiki as the recommended HTTP transport for deploying MCP servers, selected in the Python SDK by passing a URL to `Client` via `streamable_http_client(...)`, carrying messages over HTTP POST/GET streams with session resumption.\n\n``"
+    }
+  ]
+}

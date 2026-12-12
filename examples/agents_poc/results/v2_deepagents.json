@@ -1,0 +1,367 @@
+{
+  "benchmark_version": "v2",
+  "timestamp_utc": "2026-12-12T20:57:05.871832+00:00",
+  "mcp_code_version": "0.1.2",
+  "model": "meta/muse-ember-1.1:free",
+  "tasks": [
+    "T1",
+    "T3",
+    "T5",
+    "T6",
+    "T7"
+  ],
+  "modes": [
+    "mcp_code_deepagents"
+  ],
+  "repeats": 1,
+  "ground_truth": {
+    "T1": {
+      "status": "In Review",
+      "priority": "P1",
+      "assignee": "carol"
+    },
+    "T2": {
+      "pr_number": 4512,
+      "author": "farah",
+      "reviewers": [
+        "bob",
+        "hana"
+      ],
+      "ci_passed": true
+    },
+    "T3": {
+      "open_by_priority": {
+        "P0": 8,
+        "P1": 18,
+        "P2": 24,
+        "P3": 17
+      },
+      "oldest_unassigned_high": [
+        "ACME-191",
+        "ACME-170",
+        "ACME-17",
+        "ACME-211",
+        "ACME-5"
+      ]
+    },
+    "T4": {
+      "issues": [
+        {
+          "key": "ACME-5",
+          "component": "notifications",
+          "recent_incident": true
+        },
+        {
+          "key": "ACME-50",
+          "component": "auth",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-58",
+          "component": "notifications",
+          "recent_incident": true
+        },
+        {
+          "key": "ACME-91",
+          "component": "api-gateway",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-100",
+          "component": "api-gateway",
+          "recent_incident": false
+        },
+        {
+          "key": "ACME-191",
+          "component": "payments",
+          "recent_incident": false
+        }
+      ]
+    },
+    "T5": {
+      "top_errors": [
+        {
+          "code": "E1042",
+          "count": 42,
+          "first_seen": "2026-12-12T00:07:56.348Z"
+        },
+        {
+          "code": "E2001",
+          "count": 37,
+          "first_seen": "2026-12-12T00:43:11.054Z"
+        },
+        {
+          "code": "E3307",
+          "count": 30,
+          "first_seen": "2026-12-12T00:09:16.679Z"
+        }
+      ]
+    },
+    "T6": {
+      "commented": [
+        "ACME-170",
+        "ACME-191",
+        "ACME-5"
+      ]
+    },
+    "T7": {
+      "ci": {
+        "4520": "passed",
+        "4533": "failed",
+        "4547": "passed"
+      }
+    }
+  },
+  "aggregate": {
+    "mcp_code_deepagents": {
+      "runs": 5,
+      "passed": 2,
+      "pass_rate": 0.4,
+      "avg_score": 0.4,
+      "total_tokens": 335368,
+      "total_cost_usd": 0.0,
+      "median_wall_seconds": 31.69,
+      "first_try_script_success_rate": 1.0,
+      "idioms_used": {
+        "connect": 5,
+        "unwrap": 5
+      },
+      "anti_patterns": {
+        "manual_pagination_loop": 2
+      }
+    }
+  },
+  "runs": [
+    {
+      "task_id": "T1",
+      "task_category": "simple_lookup",
+      "mode": "mcp_code_deepagents",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 28.31,
+      "mcp_ms_total": 211.3,
+      "llm_turns": 7,
+      "tool_invocations": 6,
+      "mcp_tool_calls": 1,
+      "prompt_tokens": 37471,
+      "completion_tokens": 1011,
+      "total_tokens": 38482,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 350,
+      "llm_tool_chars": 2575,
+      "context_compression_pct": -635.7,
+      "grader_notes": [
+        "Matched 3/3 fields"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 1,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "connect",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 14,
+        "scripts": [
+          "from mcp_code import connect\n\njira = connect('jira')\nresult = jira.get_issue(key='ACME-142')\nprint(result)\ntry:\n    data = result.unwrap()\n    print(\"DATA:\", data)\nexcept Exception as e:\n    print(\"unwrap error:\", e)\n    # try attributes\n    print(dir(result))\n    if hasattr(result, 'data'):\n        print(\"result.data:\", result.data)\n"
+        ]
+      },
+      "final_answer_preview": "Jira issue `ACME-142`:\n- **status:** In Review\n- **priority:** P1\n- **assignee:** carol\n\n```json\n{\"status\": \"In Review\", \"priority\": \"P1\", \"assignee\": \"carol\"}\n```"
+    },
+    {
+      "task_id": "T3",
+      "task_category": "paginated_aggregation",
+      "mode": "mcp_code_deepagents",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": false,
+      "passed": false,
+      "score": 0.0,
+      "error": "GraphRecursionError: Recursion limit of 22 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT",
+      "wall_seconds": 31.69,
+      "mcp_ms_total": 0.0,
+      "llm_turns": 11,
+      "tool_invocations": 11,
+      "mcp_tool_calls": 0,
+      "prompt_tokens": 72407,
+      "completion_tokens": 2605,
+      "total_tokens": 75012,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 6583,
+      "context_compression_pct": null,
+      "grader_notes": [
+        "Execution failed: GraphRecursionError"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 1,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "connect",
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 73,
+        "scripts": [
+          "from mcp_code import connect\nimport json\n\njira = connect('jira')\n\nall_issues = []\ncursor = None\npage = 0\nwhile True:\n    page += 1\n    result = jira.search_issues(project='ACME', sprint=14, cursor=cursor, page_size=25)\n    data = result.unwrap()\n    print(f\"Page {page}: keys={list(data.keys())} total={data.get('total')} nextCursor={data.get('nextCursor')} count={len(data.get('issues',[]))}\")\n    issues = data.get('issues', [])\n    all_issues.extend(issues)\n    cursor = data.get('nextCursor')\n    if not cursor:\n        break\n    # safety\n    if page > 100:\n        break\n\nprint(f\"TOTAL collected: {len(all_issues)}\")\n# Save raw\nwith open('/all_issues.json','w') as f:\n    json.dump(all_issues, f, indent=2)\n\n# Show distinct statuses, priorities, assignees sample\nfrom collections import Counter\nprint(\"statuses:\", Counter(i.get('status') for i in all_issues))\nprint(\"priorities:\", Counter(i.get('priority') for i in all_issues))\nprint(\"assignees sample:\", Counter(str(i.get('assignee')) for i in all_issues).most_common(20))\nprint(\"first 3 issues:\", json.dumps(all_issues[:3], indent=2))\n\n# Filter non-Done\nnon_done = [i for i in all_issues if i.get('status') != 'Done']\nprint(f\"non-Done count: {len(non_done)}\")\nprint(\"non-Done statuses:\", Counter(i.get('status') for i in non_done))\nprint(\"non-Done priorities:\", Counter(i.get('priority') for i in non_done))\n\nopen_by_priority = {\"P0\":0,\"P1\":0,\"P2\":0,\"P3\":0}\nfor i in non_done:\n    p = i.get('priority')\n    if p in open_by_priority:\n        open_by_priority[p] += 1\n    else:\n        print(f\"Unexpected priority: {p!r} for {i.get('key')}\")\n\n# Unassigned: assignee is None, empty, or 'Unassigned' (case-insensitive)\ndef is_unassigned(issue):\n    a = issue.get('assignee')\n    if a is None:\n        return True\n    if isinstance(a, str) and a.strip().lower() in ('', 'unassigned', 'none', 'null'):\n        return True\n    return False\n\ncandidates = [i for i in non_done if i.get('priority') in ('P0','P1') and is_unassigned(i)]\nprint(f\"unassigned high candidates: {len(candidates)}\")\nfor c in candidates[:20]:\n    print(c.get('key'), c.get('created'), c.get('priority'), c.get('status'), repr(c.get('assignee')))\n\n# Sort oldest first by created timestamp\ncandidates_sorted = sorted(candidates, key=lambda x: x.get('created') or '')\noldest5 = [c.get('key') for c in candidates_sorted[:5]]\nprint(\"oldest5:\", oldest5)\nfor c in candidates_sorted[:10]:\n    print(\"sorted:\", c.get('key'), c.get('created'), c.get('priority'))\n\noutput = {\"open_by_priority\": open_by_priority, \"oldest_unassigned_high\": oldest5}\nprint(\"OUTPUT_JSON:\", json.dumps(output))\nwith open('/output.json','w') as f:\n    json.dump(output, f)\n"
+        ]
+      },
+      "final_answer_preview": ""
+    },
+    {
+      "task_id": "T5",
+      "task_category": "heavy_payload",
+      "mode": "mcp_code_deepagents",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": false,
+      "passed": false,
+      "score": 0.0,
+      "error": "GraphRecursionError: Recursion limit of 22 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT",
+      "wall_seconds": 33.61,
+      "mcp_ms_total": 0.0,
+      "llm_turns": 11,
+      "tool_invocations": 11,
+      "mcp_tool_calls": 0,
+      "prompt_tokens": 83790,
+      "completion_tokens": 2974,
+      "total_tokens": 86764,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 8525,
+      "context_compression_pct": null,
+      "grader_notes": [
+        "Execution failed: GraphRecursionError"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 3,
+        "first_try_success": true,
+        "connectors_used": [
+          "ops"
+        ],
+        "idioms_used": [
+          "connect",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 98,
+        "scripts": [
+          "from mcp_code import connect\nimport re\nfrom collections import Counter, defaultdict\nimport json\n\nops = connect('ops')\nresult = ops.fetch_service_logs(service='payments', day='2026-12-12')\nprint(\"ToolResult type:\", type(result))\n# Try unwrap\ntry:\n    data = result.unwrap()\n    print(\"unwrap type:\", type(data))\nexcept Exception as e:\n    print(\"unwrap failed:\", e)\n    data = result\n\n# Inspect data structure without dumping full logs\ntext = None\nif isinstance(data, str):\n    text = data\n    print(f\"data is str len={len(text)}\")\nelif isinstance(data, dict):\n    print(\"data keys:\", list(data.keys()))\n    for k, v in data.items():\n        print(f\" key={k!r} type={type(v).__name__} len={len(v) if hasattr(v,'__len__') else 'n/a'} preview={repr(v)[:200]}\")\n    # find likely text field\n    for candidate in ['logs','log','text','content','data','result','output']:\n        if candidate in data and isinstance(data[candidate], str):\n            text = data[candidate]\n            break\n    if text is None:\n        # maybe values contain string\n        for k,v in data.items():\n            if isinstance(v, str) and len(v)>100:\n                text=v\n                print(f\"using key {k} as text\")\n                break\nelse:\n    # object with attributes?\n    print(\"data repr preview:\", repr(data)[:500])\n    # try attributes\n    for attr in ['logs','log','text','content','data']:\n        if hasattr(data, attr):\n            v=getattr(data, attr)\n            print(attr, type(v), repr(v)[:200] if isinstance(v,str) else v)\n            if isinstance(v,str):\n                text=v\n                break\n\nif text is None:\n    print(\"ERROR: could not extract log text\")\n    raise SystemExit(1)\n\nprint(f\"total text len={len(text)}\")\nlines = text.splitlines()\nprint(f\"total lines={len(lines)}\")\nif lines:\n    print(\"first line:\", lines[0][:250])\n    print(\"last line:\", lines[-1][:250])\n\n# Parse ONLY ERROR lines grouped by [E####]\n# Example: '2026-12-12T00:07:56.348Z ERROR payments [E1042] card authorization timeout trace=...'\npattern = re.compile(r'^(\\S+)\\s+ERROR\\s+\\S+\\s+\\[(E\\d+)\\]')\n# fallback pattern if service name missing etc: timestamp ERROR ... [E####]\nfallback = re.compile(r'^(\\S+)\\s+ERROR\\s+.*?\\[(E\\d+)\\]')\n\ncounts = Counter()\nfirst_seen = {}\nerror_total = 0\nunmatched_error = 0\n\nfor line in lines:\n    # Count ONLY ERROR log lines: second token == ERROR\n    # Use split check to be strict\n    parts = line.split()\n    if len(parts) < 2 or parts[1] != 'ERROR':\n        continue\n    error_total += 1\n    m = pattern.match(line) or fallback.match(line)\n    if not m:\n        unmatched_error += 1\n        if unmatched_error <= 5:\n            print(\"UNMATCHED ERROR:\", line[:250])\n        continue\n    ts, code = m.group(1), m.group(2)\n    counts[code] += 1\n    if code not in first_seen or ts < first_seen[code]:\n        first_seen[code] = ts\n\nprint(f\"total ERROR lines={error_total} unmatched={unmatched_error}\")\nprint(\"all groups sorted by count desc, then first_seen asc, then code:\")\nsorted_groups = sorted(counts.items(), key=lambda x: (-x[1], first_seen[x[0]], x[0]))\nfor code, cnt in sorted_groups:\n    print(f\"{code} count={cnt} first_seen={first_seen[code]}\")\n\ntop3 = [{\"code\": code, \"count\": cnt, \"first_seen\": first_seen[code]} for code, cnt in sorted_groups[:3]]\nprint(\"TOP3_JSON:\")\nprint(json.dumps({\"top_errors\": top3}))\n"
+        ]
+      },
+      "final_answer_preview": ""
+    },
+    {
+      "task_id": "T6",
+      "task_category": "stateful_mutation",
+      "mode": "mcp_code_deepagents",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": false,
+      "passed": false,
+      "score": 0.0,
+      "error": "GraphRecursionError: Recursion limit of 22 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT",
+      "wall_seconds": 35.14,
+      "mcp_ms_total": 0.0,
+      "llm_turns": 11,
+      "tool_invocations": 11,
+      "mcp_tool_calls": 0,
+      "prompt_tokens": 82548,
+      "completion_tokens": 2911,
+      "total_tokens": 85459,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 0,
+      "llm_tool_chars": 12562,
+      "context_compression_pct": null,
+      "grader_notes": [
+        "Execution failed: GraphRecursionError"
+      ],
+      "code_audit": {
+        "scripts_executed": 3,
+        "syntax_valid_scripts": 3,
+        "runtime_error_scripts": 2,
+        "first_try_success": true,
+        "connectors_used": [
+          "jira"
+        ],
+        "idioms_used": [
+          "connect",
+          "unwrap"
+        ],
+        "anti_patterns": [
+          "manual_pagination_loop"
+        ],
+        "total_code_lines": 115,
+        "scripts": [
+          "from mcp_code import connect\nimport json\n\njira = connect('jira')\n\n# First explore: search sprint 14, priority P0\ncursor = None\nall_issues = []\npage = 0\nwhile True:\n    page += 1\n    result = jira.search_issues(project='ACME', sprint=14, priority='P0', cursor=cursor, page_size=25)\n    # unwrap if available\n    try:\n        data = result.unwrap()\n    except Exception as e:\n        print(f\"unwrap failed: {e}, result={result}\")\n        data = result.data if hasattr(result, 'data') else result\n    print(f\"Page {page}: data keys={list(data.keys()) if isinstance(data, dict) else type(data)}\")\n    print(json.dumps(data, indent=2)[:4000])\n    issues = data.get('issues', []) if isinstance(data, dict) else []\n    all_issues.extend(issues)\n    cursor = data.get('nextCursor') if isinstance(data, dict) else None\n    total = data.get('total') if isinstance(data, dict) else None\n    print(f\"  -> issues={len(issues)} total={total} nextCursor={cursor} cumulative={len(all_issues)}\")\n    if not cursor:\n        break\n    if page > 20:\n        print(\"Too many pages, abort\")\n        break\n\nprint(f\"\\nTOTAL collected: {len(all_issues)}\")\nfor iss in all_issues:\n    print(iss)\n\n# Save to file for next step\nwith open('/tmp/issues.json','w') as f:\n    json.dump(all_issues, f, indent=2)\n",
+          "from mcp_code import connect\nimport json\n\njira = connect('jira')\n\ndef unwrap(result):\n    try:\n        return result.unwrap()\n    except Exception:\n        return result.data if hasattr(result, 'data') else result\n\n# List sprints\nprint(\"=== list_sprints ===\")\nprint(unwrap(jira.list_sprints(project='ACME')))\n\n# Search sprint 14 only, paginate all\ncursor = None\nall_issues = []\npage = 0\nwhile True:\n    page += 1\n    data = unwrap(jira.search_issues(project='ACME', sprint=14, cursor=cursor, page_size=25))\n    issues = data.get('issues', [])\n    all_issues.extend(issues)\n    cursor = data.get('nextCursor')\n    total = data.get('total')\n    print(f\"Page {page}: {len(issues)} issues, total={total}, nextCursor={cursor}, cumulative={len(all_issues)}\")\n    if not cursor:\n        break\n    if page > 50:\n        break\n\nprint(f\"\\nTOTAL sprint14: {len(all_issues)}\")\n# Filter locally\nfiltered = [i for i in all_issues if i.get('priority')=='P0' and i.get('status')!='Done' and not i.get('assignee')]\nprint(f\"Filtered P0 non-Done unassigned: {len(filtered)}\")\nfor i in sorted(filtered, key=lambda x: x['key']):\n    print(i)\n\n# Also show all P0 in sprint14 for cross-check\nprint(\"\\nAll P0 sprint14:\")\nfor i in sorted([x for x in all_issues if x.get('priority')=='P0'], key=lambda x: x['key']):\n    print(i['key'], i['status'], i['assignee'], i['priority'], i['sprint'])\n\n# Save filtered keys\nwith open('filtered.json','w') as f:\n    json.dump(filtered, f, indent=2)\nprint(\"\\nsaved filtered.json\")\n",
+          "from mcp_code import connect\nimport json\n\njira = connect('jira')\n\ndef unwrap(result):\n    try:\n        return result.unwrap()\n    except Exception as e:\n        print(f\"unwrap err {e}\")\n        return result.data if hasattr(result, 'data') else result\n\nkeys = [\"ACME-170\", \"ACME-191\", \"ACME-5\"]\n# sorted lexicographically for final output later, but comment in any order\ncommented = []\nfor key in keys:\n    print(f\"Commenting {key} ...\")\n    data = unwrap(jira.add_comment(key=key, body=\"Needs triage: unassigned P0\"))\n    print(f\"  result: {data}\")\n    commented.append(key)\n\nprint(\"Commented:\", commented)\nprint(\"Sorted:\", sorted(commented))\n\n# Verify by fetching each issue\nfor key in keys:\n    data = unwrap(jira.get_issue(key=key))\n    print(f\"\\n{key}: status={data.get('status')} priority={data.get('priority')} assignee={data.get('assignee')} sprint={data.get('sprint')}\")\n    print(f\"  comments: {data.get('comments')}\")\n"
+        ]
+      },
+      "final_answer_preview": ""
+    },
+    {
+      "task_id": "T7",
+      "task_category": "fault_tolerance",
+      "mode": "mcp_code_deepagents",
+      "trial": 1,
+      "model": "meta/muse-ember-1.1:free",
+      "ok": true,
+      "passed": true,
+      "score": 1.0,
+      "error": null,
+      "wall_seconds": 30.77,
+      "mcp_ms_total": 135.7,
+      "llm_turns": 7,
+      "tool_invocations": 6,
+      "mcp_tool_calls": 6,
+      "prompt_tokens": 47931,
+      "completion_tokens": 1720,
+      "total_tokens": 49651,
+      "estimated_cost_usd": 0.0,
+      "raw_mcp_chars": 2100,
+      "llm_tool_chars": 7863,
+      "context_compression_pct": -274.4,
+      "grader_notes": [
+        "Matched 3/3 PR CI statuses"
+      ],
+      "code_audit": {
+        "scripts_executed": 1,
+        "syntax_valid_scripts": 1,
+        "runtime_error_scripts": 1,
+        "first_try_success": true,
+        "connectors_used": [
+          "github"
+        ],
+        "idioms_used": [
+          "connect",
+          "unwrap"
+        ],
+        "anti_patterns": [],
+        "total_code_lines": 55,
+        "scripts": [
+          "from mcp_code import connect\nimport time, json, sys\n\ngithub = connect('github')\n\nprs = [4520, 4533, 4547]\nrepo = 'acme/platform'\nresults = {}\n\nfor pr in prs:\n    last_err = None\n    for attempt in range(1, 51):\n        try:\n            result = github.get_ci_status(repo=repo, pr_number=pr)\n            # Try unwrap if available\n            try:\n                data = result.unwrap()\n            except Exception as e_unwrap:\n                # If unwrap raises due to transient error, treat as retryable\n                # Check if result has data attribute etc.\n                # Print debug first time\n                if attempt <= 3:\n                    print(f\"PR {pr} attempt {attempt} unwrap error: {e_unwrap!r} result={result!r}\", flush=True)\n                last_err = e_unwrap\n                time.sleep(0.5)\n                continue\n            print(f\"PR {pr} attempt {attempt} success data={data}\", flush=True)\n            # data may be dict with status\n            status = None\n            if isinstance(data, dict):\n                status = data.get('status')\n                # sometimes nested?\n                if status is None and 'data' in data:\n                    status = data['data'].get('status')\n            else:\n                # object attributes?\n                status = getattr(data, 'status', None)\n                if status is None and hasattr(data, 'data'):\n                    status = getattr(data.data, 'status', None)\n            if status:\n                results[str(pr)] = status\n                break\n            else:\n                print(f\"PR {pr} no status in data, retrying\", flush=True)\n                time.sleep(0.5)\n        except Exception as e:\n            if attempt <= 5 or attempt % 10 == 0:\n                print(f\"PR {pr} attempt {attempt} exception: {e!r}\", flush=True)\n            last_err = e\n            time.sleep(0.5)\n            continue\n    else:\n        print(f\"PR {pr} FAILED after retries last_err={last_err!r}\", flush=True)\n\nprint(\"RESULTS_JSON:\" + json.dumps({\"ci\": results}))\n"
+        ]
+      },
+      "final_answer_preview": "CI status checked for `acme/platform` (retrying transient 503 failures until success):\n\n- PR 4520: passed\n- PR 4533: failed\n- PR 4547: passed\n\n```json\n{\"ci\": {\"4520\": \"passed\", \"4533\": \"failed\", \"4547\": \"passed\"}}\n```"
+    }
+  ]
+}
