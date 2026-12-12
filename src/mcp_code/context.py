@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 from collections.abc import Mapping
 from pathlib import Path
@@ -13,6 +14,24 @@ from mcp_code.envelope import ArtifactRef, ControlSignal, ExecutionEnvelope
 __all__ = ["AgentContext", "ENV_RESULT_FILE"]
 
 ENV_RESULT_FILE = "MCP_CODE_RESULT_FILE"
+
+_MIME_OVERRIDES: dict[str, str] = {
+    ".jsonl": "application/x-ndjson",
+    ".ndjson": "application/x-ndjson",
+    ".md": "text/markdown",
+    ".json": "application/json",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+}
+
+
+def _guess_mime_type(path: Path) -> str:
+    """Return a crisp MIME type for ``path``, falling back to ``application/octet-stream``."""
+    suffix = path.suffix.lower()
+    if suffix in _MIME_OVERRIDES:
+        return _MIME_OVERRIDES[suffix]
+    guessed, _ = mimetypes.guess_type(path.name)
+    return guessed or "application/octet-stream"
 
 
 def _inspect_file(path: Path, max_preview: int = 400) -> tuple[int, list[str], str]:
@@ -90,15 +109,16 @@ class AgentContext:
         path: str | Path,
         *,
         summary: str = "",
-        mime_type: str = "application/json",
+        mime_type: str | None = None,
     ) -> ArtifactRef:
         """Register an off-context file so the LLM gets a pointer + schema preview."""
-        p = Path(path)
+        p = Path(path).resolve()
+        resolved_mime = mime_type if mime_type is not None else _guess_mime_type(p)
         size, schema, preview = _inspect_file(p)
         ref = ArtifactRef(
             name=name,
             path=str(p),
-            mime_type=mime_type,
+            mime_type=resolved_mime,
             size_bytes=size,
             summary=summary,
             schema=schema,

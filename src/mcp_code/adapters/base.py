@@ -21,6 +21,13 @@ from mcp_code.types import ToolCallRecord
 
 __all__ = ["BaseSDKIntegration"]
 
+_PREBOUND_SCOPE_NOTE = (
+    "Runtime scope: all listed connector instances, `scratch_dir` (`pathlib.Path`), "
+    "`ToolCaller`, and `ctx` are already pre-bound in scope — DO NOT `import` them "
+    "(only use `from mcp_code import connect` when running standalone scripts outside "
+    "`run_mcp_code`)."
+)
+
 
 class BaseSDKIntegration:
     """DRY base class owning broker, sandbox, policy, trace, and prompt rendering.
@@ -148,5 +155,5 @@ class BaseSDKIntegration:
     def build_prompt(self, base: str, header: str) -> str:
         """Helper for subclasses to compose base instructions with live Python classes."""
         api = self.render_api()
-        block = f"{header.rstrip()}\n\n```python\n{api}\n```"
+        block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}\n\n```python\n{api}\n```"
         return f"{base.rstrip()}\n\n{block}" if base.strip() else block

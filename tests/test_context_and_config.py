@@ -12,9 +12,14 @@ from mcp_code import (
     ConfigError,
     ContextBudgetGuard,
     ExecutionEnvelope,
+    MCPRegistry,
+    ToolSpec,
     expand_env,
     load_config,
+    render_connector_class,
+    render_registry_api,
 )
+from mcp_code.adapters import BaseSDKIntegration
 
 
 def test_agent_context_side_channel_and_artifact_inspection(tmp_path: Path) -> None:
@@ -79,3 +84,88 @@ def test_config_load_and_env_expansion(tmp_path: Path) -> None:
     )
     servers = load_config(cfg_path)
     assert list(servers) == ["active"]
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected_mime"),
+    [
+        ("wiki.txt", "text/plain"),
+        ("issues.json", "application/json"),
+        ("events.jsonl", "application/x-ndjson"),
+        ("stream.ndjson", "application/x-ndjson"),
+        ("notes.md", "text/markdown"),
+        ("metrics.csv", "text/csv"),
+        ("blob.unknownext999", "application/octet-stream"),
+    ],
+)
+def test_register_artifact_auto_detects_mime_type(
+    tmp_path: Path, filename: str, expected_mime: str
+) -> None:
+    artifact_file = tmp_path / filename
+    artifact_file.write_text("sample content", encoding="utf-8")
+
+    ctx = AgentContext()
+    ref = ctx.register_artifact("item", artifact_file)
+    assert ref.mime_type == expected_mime
+
+
+def test_register_artifact_explicit_mime_override(tmp_path: Path) -> None:
+    artifact_file = tmp_path / "wiki.txt"
+    artifact_file.write_text("plain text", encoding="utf-8")
+
+    ctx = AgentContext()
+    ref = ctx.register_artifact("wiki", artifact_file, mime_type="text/x-custom")
+    assert ref.mime_type == "text/x-custom"
+
+
+def test_register_artifact_resolves_relative_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nested = tmp_path / "sub"
+    nested.mkdir()
+    target = nested / "report.txt"
+    target.write_text("hello", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    ctx = AgentContext()
+    ref = ctx.register_artifact("report", Path("sub/report.txt"))
+
+    assert Path(ref.path).is_absolute()
+    assert Path(ref.path) == target.resolve()
+    assert ref.mime_type == "text/plain"
+    assert ref.size_bytes == 5
+
+
+def test_rendered_api_and_base_prompt_clarity(registry: MCPRegistry, tmp_path: Path) -> None:
+    spec = ToolSpec(
+        server="atlassian",
+        name="getJiraTicket",
+        description="Fetch a Jira ticket.",
+        input_schema={
+            "type": "object",
+            "properties": {"issueKey": {"type": "string"}},
+            "required": ["issueKey"],
+        },
+        read_only=True,
+    )
+    single = render_connector_class("atlassian", [spec])
+    assert "class Atlassian:" in single
+    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult:" in single
+    assert "atlassian: Atlassian" in single
+    assert "DO NOT import" in single
+    assert "scratch_dir: Path" in single
+    assert "<connector>.dry_run().<method>(...)" in single
+
+    reg_api = render_registry_api(registry)
+    assert "DO NOT import" in reg_api
+    assert "scratch_dir: Path" in reg_api
+    assert "<connector>.dry_run().<method>(...)" in reg_api
+    assert "atlassian: Atlassian" in reg_api
+
+    with BaseSDKIntegration(registry, scratch_dir=tmp_path) as integration:
+        prompt = integration.build_prompt("Base instructions.", "Available MCP API:")
+    assert "DO NOT `import`" in prompt
+    assert "`scratch_dir`" in prompt
+    assert "`ToolCaller`" in prompt
+    assert "`ctx`" in prompt
+    assert "class Atlassian:" in prompt

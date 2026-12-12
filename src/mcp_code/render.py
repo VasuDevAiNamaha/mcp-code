@@ -18,9 +18,15 @@ if TYPE_CHECKING:
 __all__ = ["PythonClassRenderer", "render_connector_class", "render_registry_api"]
 
 _RUNTIME_HELPERS_DOC = """\
+# Pre-bound runtime globals (already in scope — DO NOT import):
+#   scratch_dir: Path  # pre-bound directory, e.g. scratch_dir / "report.json"
+#   ToolCaller         # batch/parallel/save wrapper for connectors
+#   ctx                # AgentContext for returning results, artifacts, and state
+#
 # Composable helpers available on every connector and via ToolCaller / ctx:
+#   <connector>.dry_run().<method>(...)  # preview mutation before calling
+#   <connector>.retry(attempts=3).transform(fn).<method>(...)
 #   <connector>.save_to_file(path, format="json"|"jsonl"|"text", append=False)
-#   <connector>.retry(attempts=3).transform(fn).dry_run()
 #   ToolCaller(<connector>, [(tool, args), ...]).parallel(max_concurrency=5)
 #   <connector>.paginate(tool, args, cursor_param="cursor", cursor_path="next_cursor")
 #   ctx.return_result(value)                          # concise final answer -> LLM
@@ -178,7 +184,10 @@ class PythonClassRenderer:
         cls_name = _pascal_case(name)
         lines = [
             f"class {cls_name}:",
-            f'    """Connected MCP server {name!r} — pre-bound in scope as `{name}`."""',
+            (
+                f'    """Connected MCP server {name!r} — already pre-bound in scope '
+                f'as `{name}` (DO NOT import)."""'
+            ),
             "",
         ]
         if not tools:
@@ -191,7 +200,8 @@ class PythonClassRenderer:
 
         lines.append("")
         lines.append(
-            f"{name}: {cls_name}  # pre-bound instance; call .unwrap() on ToolResult for data"
+            f"{name}: {cls_name}  "
+            "# Already pre-bound in scope — DO NOT import! Call .unwrap() on ToolResult for data"
         )
         if include_helpers and self.helpers_footer:
             lines.append("")
@@ -213,7 +223,11 @@ class PythonClassRenderer:
         ]
         if not blocks:
             return "# No MCP connectors registered."
-        body = "\n\n".join(blocks)
+        header = (
+            "# Reference signatures for pre-bound MCP connectors "
+            "(already in scope — DO NOT import):"
+        )
+        body = f"{header}\n\n" + "\n\n".join(blocks)
         if include_helpers and self.helpers_footer:
             body = f"{body}\n\n{self.helpers_footer.rstrip()}"
         return body
