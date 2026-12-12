@@ -54,7 +54,7 @@
 from mcp_code import MCPRegistry, render_registry_api
 
 with MCPRegistry.from_config("mcp.json") as registry:
-    # Render live Python classes for LLM prompts (no stub files!)
+    # Render live typed Python class definitions for LLM prompts
     print(render_registry_api(registry))
 
     deepwiki = registry.connector("deepwiki")
