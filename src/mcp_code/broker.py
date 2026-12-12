@@ -29,7 +29,7 @@ from urllib.parse import unquote
 
 from mcp_code.backend.bridge import ENV_BRIDGE_TOKEN, ENV_BRIDGE_URL
 from mcp_code.errors import ConfigError, MCPCodeError, PolicyViolation
-from mcp_code.middleware import Middleware, PolicyGate, Trace
+from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate, Trace
 from mcp_code.registry import MCPRegistry
 from mcp_code.types import ToolSpec
 
@@ -71,6 +71,7 @@ class MCPHostBroker:
         host: str = "127.0.0.1",
         port: int = 0,
         policy: PolicyGate | None = None,
+        cache: CacheMiddleware | bool = False,
         middlewares: Sequence[Middleware] = (),
         token: str | None = None,
     ) -> None:
@@ -78,6 +79,11 @@ class MCPHostBroker:
         self._bind_host = host
         self._bind_port = port
         self.policy = policy
+        self.cache: CacheMiddleware | None = (
+            CacheMiddleware()
+            if cache is True
+            else (cache if isinstance(cache, CacheMiddleware) else None)
+        )
         self._extra_middlewares = tuple(middlewares)
         self.trace = Trace()
         self.token = token or secrets.token_urlsafe(32)
@@ -109,9 +115,12 @@ class MCPHostBroker:
         }
 
     def _middlewares_for_call(self) -> tuple[Middleware, ...]:
-        mws: list[Middleware] = [self.trace, *self._extra_middlewares]
+        mws: list[Middleware] = [self.trace]
         if self.policy is not None:
             mws.append(self.policy)
+        if self.cache is not None:
+            mws.append(self.cache)
+        mws.extend(self._extra_middlewares)
         return tuple(mws)
 
     def start(self) -> MCPHostBroker:

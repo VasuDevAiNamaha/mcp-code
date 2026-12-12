@@ -1,5 +1,17 @@
 # Releases
 
+## `v0.1.3` — 2026-12-13
+
+At-scale DX, MCP 2.3 typed schema rendering, host-side read caching, authentication architecture documentation, and the compiled `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).
+
+- **MCP 2.3 `ToolResult[T]` & `outputSchema` Rendering:** `ToolResult(Generic[T])` (PEP 696 `default=Any`, backwards-compatible under `mypy --strict`) preserves `ResourceLink` (`meta["resources"]`) and binary attachments (`ImageContent`, `AudioContent`, `BlobResourceContents` in `meta["attachments"]`). `PythonClassRenderer` unwraps MCP 2.3's `{"type": "object", "properties": {"result": <inner>}}` envelope into exact return annotations (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`) and 1-level field/item shapes — cutting `S2`–`S4` benchmark runs by **1 full LLM turn** and up to **-33.3% tokens**.
+- **Host-Side `CacheMiddleware`:** Session-scoped LRU + TTL cache (`cache=True` default on SDK adapters) for `read_only` tools with automatic per-server invalidation on writes, never caching errors (`res.meta["cached"] = True`).
+- **Automatic API Prompt Deduplication:** Calling `tools()` and `system_prompt()` / `backstory()` / `instruction()` in **either order** across LangGraph, CrewAI, and Google ADK automatically prevents duplicating the rendered API block.
+- **Windows Virtual-Path Normalization (`MCPCodeDeepAgent`):** Rewrites leading-slash workspace script paths (`/script.py` → `script.py`) on Windows local shells only when `<workspace>/script.py` exists, leaving CLI flags (`/c`, `/s`) and URLs intact.
+- **Reproducible At-Scale Benchmarks & Expanded Docs:** Replaced legacy `agents_poc/` with `examples/scale_benchmark/` (`S1`–`S5`: 17 MB SQLite + 12-page OAuth API + 2.30 MB JSONL showing **-99.13% / 114.9× fewer tokens** and **2.02× faster** vs. raw MCP + separate Python), added dedicated **Authentication & Zero-Secret Security** and **Best Practices & Lessons Learned** guides, plus `examples/08_authenticated_mcp_oauth.py`.
+
+---
+
 ## `v0.1.2` — 2026-12-13
 
 Agent ergonomics release driven by live A/B benchmarking with `openai/gpt-4o-mini` across LangChain `create_agent` and LangChain DeepAgents.

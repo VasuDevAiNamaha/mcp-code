@@ -150,7 +150,7 @@ def test_rendered_api_and_base_prompt_clarity(registry: MCPRegistry, tmp_path: P
     )
     single = render_connector_class("atlassian", [spec])
     assert "class Atlassian:" in single
-    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult:" in single
+    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult[Any]:" in single
     assert "atlassian: Atlassian" in single
     assert "DO NOT import" in single
     assert "scratch_dir: Path" in single

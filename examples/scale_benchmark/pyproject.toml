@@ -1,0 +1,10 @@
+[project]
+name = "mcp-code-scale-benchmark"
+version = "0.1.3"
+description = "Reproducible at-scale 3-arm benchmark: direct_mcp vs. mcp_plus_code vs. mcp_code (S1 Small to S5 XXL)"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp-code[langgraph]>=0.1.3",
+    "langchain>=1.0",
+    "langchain-openai>=1.0",
+]

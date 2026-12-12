@@ -1,5 +1,5 @@
 site_name: mcp-code
-site_description: Turn any MCP server into a composable, idiomatic Python coding interface for AI agents and developers.
+site_description: Let AI agents and Python code call any MCP server directly — cutting token usage up to 99.8% at scale with zero-secret host-side authentication.
 site_url: https://vasudevainamaha.github.io/mcp-code/
 repo_url: https://github.com/VasuDevAiNamaha/mcp-code
 repo_name: VasuDevAiNamaha/mcp-code
@@ -57,9 +57,11 @@ nav:
   - Home: index.md
   - Getting Started: getting-started.md
   - Guides:
+      - Benchmarks & Scaling: guides/benchmarks.md
+      - Authentication & Security: guides/authentication.md
+      - Best Practices & Lessons Learned: guides/best-practices.md
       - ToolCaller, Connector & Middleware: guides/tool-caller.md
       - Host Broker, Sandboxes & Context: guides/context-and-sandboxes.md
       - Agent SDK Integrations: guides/sdk-integrations.md
-      - Benchmarks & Evaluation: guides/benchmarks.md
       - Extensibility: guides/extensibility.md
   - Releases: releases.md

@@ -12,7 +12,14 @@ from pathlib import Path
 
 from _demo_server import demo_registry
 
-from mcp_code import PolicyGate, PolicyViolation, ToolCaller, Trace, render_registry_api
+from mcp_code import (
+    CacheMiddleware,
+    PolicyGate,
+    PolicyViolation,
+    ToolCaller,
+    Trace,
+    render_registry_api,
+)
 
 
 def main() -> None:
@@ -25,12 +32,14 @@ def main() -> None:
         print()
 
         trace = Trace()
-        atlassian = registry.connector("atlassian").with_trace(trace)
-        github = registry.connector("github").with_trace(trace)
+        cache = CacheMiddleware(ttl_seconds=60.0)
+        atlassian = registry.connector("atlassian").with_trace(trace).use(cache)
+        github = registry.connector("github").with_trace(trace).use(cache)
 
         # 2. Direct Pythonic calls (snake_case auto-maps to camelCase schema args)
         ticket = atlassian.get_jira_ticket(issue_key="ENG-101").unwrap()
-        print("Single ticket:", ticket)
+        cached_res = atlassian.get_jira_ticket(issue_key="ENG-101")
+        print(f"Single ticket: {ticket} (2nd call cached={cached_res.meta.get('cached')})")
 
         # 3. Iterable + parallel batch with file sink (JSONL)
         batch_file = scratch / "tickets.jsonl"

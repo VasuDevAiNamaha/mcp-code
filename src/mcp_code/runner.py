@@ -18,7 +18,7 @@ from typing import Any
 
 from mcp_code.broker import MCPHostBroker
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
-from mcp_code.middleware import Middleware, PolicyGate
+from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
 from mcp_code.sandbox import InProcessSandbox, Sandbox
@@ -58,6 +58,7 @@ class ScriptRunner:
         guard: ContextBudgetGuard | None = None,
         renderer: PythonClassRenderer | None = None,
         policy: PolicyGate | None = None,
+        cache: CacheMiddleware | bool = False,
         extra_middlewares: Sequence[Middleware] = (),
         timeout_seconds: float = 30.0,
         prebind_connectors: bool = True,
@@ -77,6 +78,7 @@ class ScriptRunner:
         )
         self.renderer = renderer or PythonClassRenderer()
         self.policy = policy
+        self.cache = cache
         self.extra_middlewares = tuple(extra_middlewares)
         self.timeout_seconds = timeout_seconds
         self.prebind_connectors = prebind_connectors
@@ -89,6 +91,7 @@ class ScriptRunner:
             self._owned_broker = MCPHostBroker(
                 self.registry,
                 policy=self.policy,
+                cache=self.cache,
                 middlewares=self.extra_middlewares,
             )
             self._broker_finalizer = weakref.finalize(self, self._owned_broker.stop)

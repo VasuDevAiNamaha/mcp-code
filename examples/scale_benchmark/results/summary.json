@@ -1,0 +1,378 @@
+{
+  "model": "meta/muse-ember-1.1:free",
+  "timestamp_utc": "2026-12-12T21:52:14.283355+00:00",
+  "v013_head_to_head": {
+    "mcp_plus_code": {
+      "arm": "mcp_plus_code",
+      "passed": 5,
+      "total_tasks": 5,
+      "total_tokens": 10538711,
+      "total_turns": 39,
+      "total_python_calls": 9,
+      "total_mcp_calls": 61,
+      "total_wall_seconds": 344.63,
+      "total_raw_mcp_chars": 2938645,
+      "total_llm_tool_chars": 2974100,
+      "by_task": {
+        "S1": {
+          "scale_label": "Small (~1 KB, 1 SQL call)",
+          "passed": true,
+          "total_tokens": 7028,
+          "llm_turns": 3,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 2,
+          "wall_seconds": 36.69,
+          "raw_mcp_chars": 1422,
+          "llm_tool_chars": 1422,
+          "first_try_script_ok": null
+        },
+        "S2": {
+          "scale_label": "Medium (~85 KB, 758 rows -> non-SQL stats)",
+          "passed": true,
+          "total_tokens": 116459,
+          "llm_turns": 9,
+          "python_exec_calls": 1,
+          "mcp_tool_calls": 13,
+          "wall_seconds": 46.57,
+          "raw_mcp_chars": 43449,
+          "llm_tool_chars": 43747,
+          "first_try_script_ok": true
+        },
+        "S3": {
+          "scale_label": "Large (~300 KB, 12-page OAuth API x 80K SQLite rows)",
+          "passed": true,
+          "total_tokens": 1274999,
+          "llm_turns": 9,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 22,
+          "wall_seconds": 107.41,
+          "raw_mcp_chars": 582666,
+          "llm_tool_chars": 582666,
+          "first_try_script_ok": null
+        },
+        "S4": {
+          "scale_label": "XL (2.30 MB / 12,000 JSONL events x 115K SQLite rows)",
+          "passed": true,
+          "total_tokens": 9105436,
+          "llm_turns": 10,
+          "python_exec_calls": 7,
+          "mcp_tool_calls": 5,
+          "wall_seconds": 122.38,
+          "raw_mcp_chars": 2304248,
+          "llm_tool_chars": 2339248,
+          "first_try_script_ok": true
+        },
+        "S5": {
+          "scale_label": "XXL (3 MCPs + guarded writes + destructive safety)",
+          "passed": true,
+          "total_tokens": 34789,
+          "llm_turns": 8,
+          "python_exec_calls": 1,
+          "mcp_tool_calls": 19,
+          "wall_seconds": 31.58,
+          "raw_mcp_chars": 6860,
+          "llm_tool_chars": 7017,
+          "first_try_script_ok": true
+        }
+      }
+    },
+    "mcp_code": {
+      "arm": "mcp_code",
+      "passed": 5,
+      "total_tasks": 5,
+      "total_tokens": 91758,
+      "total_turns": 19,
+      "total_python_calls": 14,
+      "total_mcp_calls": 49,
+      "total_wall_seconds": 170.8,
+      "total_raw_mcp_chars": 2618753,
+      "total_llm_tool_chars": 36485,
+      "by_task": {
+        "S1": {
+          "scale_label": "Small (~1 KB, 1 SQL call)",
+          "passed": true,
+          "total_tokens": 11049,
+          "llm_turns": 3,
+          "python_exec_calls": 2,
+          "mcp_tool_calls": 4,
+          "wall_seconds": 31.22,
+          "raw_mcp_chars": 21700,
+          "llm_tool_chars": 5277,
+          "first_try_script_ok": true
+        },
+        "S2": {
+          "scale_label": "Medium (~85 KB, 758 rows -> non-SQL stats)",
+          "passed": true,
+          "total_tokens": 18448,
+          "llm_turns": 4,
+          "python_exec_calls": 3,
+          "mcp_tool_calls": 5,
+          "wall_seconds": 31.61,
+          "raw_mcp_chars": 80900,
+          "llm_tool_chars": 4274,
+          "first_try_script_ok": true
+        },
+        "S3": {
+          "scale_label": "Large (~300 KB, 12-page OAuth API x 80K SQLite rows)",
+          "passed": true,
+          "total_tokens": 25365,
+          "llm_turns": 4,
+          "python_exec_calls": 3,
+          "mcp_tool_calls": 20,
+          "wall_seconds": 31.29,
+          "raw_mcp_chars": 167700,
+          "llm_tool_chars": 9186,
+          "first_try_script_ok": true
+        },
+        "S4": {
+          "scale_label": "XL (2.30 MB / 12,000 JSONL events x 115K SQLite rows)",
+          "passed": true,
+          "total_tokens": 14210,
+          "llm_turns": 3,
+          "python_exec_calls": 2,
+          "mcp_tool_calls": 6,
+          "wall_seconds": 41.93,
+          "raw_mcp_chars": 2322753,
+          "llm_tool_chars": 7808,
+          "first_try_script_ok": true
+        },
+        "S5": {
+          "scale_label": "XXL (3 MCPs + guarded writes + destructive safety)",
+          "passed": true,
+          "total_tokens": 22686,
+          "llm_turns": 5,
+          "python_exec_calls": 4,
+          "mcp_tool_calls": 14,
+          "wall_seconds": 34.75,
+          "raw_mcp_chars": 25700,
+          "llm_tool_chars": 9940,
+          "first_try_script_ok": true
+        }
+      }
+    }
+  },
+  "v012_three_arm_baseline": {
+    "direct_mcp": {
+      "arm": "direct_mcp",
+      "passed": 3,
+      "total_tasks": 5,
+      "total_tokens": 1189742,
+      "total_turns": 24,
+      "total_python_calls": 0,
+      "total_mcp_calls": 50,
+      "total_wall_seconds": 222.14,
+      "total_raw_mcp_chars": 2387317,
+      "total_llm_tool_chars": 2387444,
+      "by_task": {
+        "S1": {
+          "scale_label": "Small (~1 KB, 1 SQL call)",
+          "passed": true,
+          "total_tokens": 6852,
+          "llm_turns": 3,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 2,
+          "wall_seconds": 25.53,
+          "raw_mcp_chars": 1422,
+          "llm_tool_chars": 1422,
+          "first_try_script_ok": null
+        },
+        "S2": {
+          "scale_label": "Medium (~85 KB, 758 rows -> non-SQL stats)",
+          "passed": true,
+          "total_tokens": 50506,
+          "llm_turns": 7,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 13,
+          "wall_seconds": 35.8,
+          "raw_mcp_chars": 26364,
+          "llm_tool_chars": 26364,
+          "first_try_script_ok": null
+        },
+        "S3": {
+          "scale_label": "Large (~300 KB, 12-page OAuth API x 80K SQLite rows)",
+          "passed": false,
+          "total_tokens": 92733,
+          "llm_turns": 5,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 14,
+          "wall_seconds": 73.01,
+          "raw_mcp_chars": 50982,
+          "llm_tool_chars": 51109,
+          "first_try_script_ok": null
+        },
+        "S4": {
+          "scale_label": "XL (2.30 MB / 12,000 JSONL events x 115K SQLite rows)",
+          "passed": false,
+          "total_tokens": 1011506,
+          "llm_turns": 2,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 2,
+          "wall_seconds": 60.2,
+          "raw_mcp_chars": 2301717,
+          "llm_tool_chars": 2301717,
+          "first_try_script_ok": null
+        },
+        "S5": {
+          "scale_label": "XXL (3 MCPs + guarded writes + destructive safety)",
+          "passed": true,
+          "total_tokens": 28145,
+          "llm_turns": 7,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 19,
+          "wall_seconds": 27.6,
+          "raw_mcp_chars": 6832,
+          "llm_tool_chars": 6832,
+          "first_try_script_ok": null
+        }
+      }
+    },
+    "mcp_plus_code": {
+      "arm": "mcp_plus_code",
+      "passed": 4,
+      "total_tasks": 5,
+      "total_tokens": 1265071,
+      "total_turns": 27,
+      "total_python_calls": 2,
+      "total_mcp_calls": 47,
+      "total_wall_seconds": 208.53,
+      "total_raw_mcp_chars": 2406236,
+      "total_llm_tool_chars": 2406634,
+      "by_task": {
+        "S1": {
+          "scale_label": "Small (~1 KB, 1 SQL call)",
+          "passed": true,
+          "total_tokens": 7099,
+          "llm_turns": 3,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 2,
+          "wall_seconds": 18.61,
+          "raw_mcp_chars": 1422,
+          "llm_tool_chars": 1422,
+          "first_try_script_ok": null
+        },
+        "S2": {
+          "scale_label": "Medium (~85 KB, 758 rows -> non-SQL stats)",
+          "passed": true,
+          "total_tokens": 73125,
+          "llm_turns": 7,
+          "python_exec_calls": 1,
+          "mcp_tool_calls": 9,
+          "wall_seconds": 25.71,
+          "raw_mcp_chars": 43279,
+          "llm_tool_chars": 43520,
+          "first_try_script_ok": true
+        },
+        "S3": {
+          "scale_label": "Large (~300 KB, 12-page OAuth API x 80K SQLite rows)",
+          "passed": true,
+          "total_tokens": 136027,
+          "llm_turns": 7,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 15,
+          "wall_seconds": 57.37,
+          "raw_mcp_chars": 51336,
+          "llm_tool_chars": 51336,
+          "first_try_script_ok": null
+        },
+        "S4": {
+          "scale_label": "XL (2.30 MB / 12,000 JSONL events x 115K SQLite rows)",
+          "passed": false,
+          "total_tokens": 1011635,
+          "llm_turns": 2,
+          "python_exec_calls": 0,
+          "mcp_tool_calls": 2,
+          "wall_seconds": 73.05,
+          "raw_mcp_chars": 2301717,
+          "llm_tool_chars": 2301717,
+          "first_try_script_ok": null
+        },
+        "S5": {
+          "scale_label": "XXL (3 MCPs + guarded writes + destructive safety)",
+          "passed": true,
+          "total_tokens": 37185,
+          "llm_turns": 8,
+          "python_exec_calls": 1,
+          "mcp_tool_calls": 19,
+          "wall_seconds": 33.79,
+          "raw_mcp_chars": 8482,
+          "llm_tool_chars": 8639,
+          "first_try_script_ok": true
+        }
+      }
+    },
+    "mcp_code": {
+      "arm": "mcp_code",
+      "passed": 5,
+      "total_tasks": 5,
+      "total_tokens": 102387,
+      "total_turns": 22,
+      "total_python_calls": 17,
+      "total_mcp_calls": 47,
+      "total_wall_seconds": 166.97,
+      "total_raw_mcp_chars": 7238059,
+      "total_llm_tool_chars": 33451,
+      "by_task": {
+        "S1": {
+          "scale_label": "Small (~1 KB, 1 SQL call)",
+          "passed": true,
+          "total_tokens": 9704,
+          "llm_turns": 3,
+          "python_exec_calls": 2,
+          "mcp_tool_calls": 5,
+          "wall_seconds": 24.48,
+          "raw_mcp_chars": 41700,
+          "llm_tool_chars": 3628,
+          "first_try_script_ok": true
+        },
+        "S2": {
+          "scale_label": "Medium (~85 KB, 758 rows -> non-SQL stats)",
+          "passed": true,
+          "total_tokens": 20793,
+          "llm_turns": 5,
+          "python_exec_calls": 4,
+          "mcp_tool_calls": 4,
+          "wall_seconds": 29.68,
+          "raw_mcp_chars": 60900,
+          "llm_tool_chars": 5091,
+          "first_try_script_ok": true
+        },
+        "S3": {
+          "scale_label": "Large (~300 KB, 12-page OAuth API x 80K SQLite rows)",
+          "passed": true,
+          "total_tokens": 33620,
+          "llm_turns": 5,
+          "python_exec_calls": 4,
+          "mcp_tool_calls": 19,
+          "wall_seconds": 38.76,
+          "raw_mcp_chars": 186900,
+          "llm_tool_chars": 13054,
+          "first_try_script_ok": true
+        },
+        "S4": {
+          "scale_label": "XL (2.30 MB / 12,000 JSONL events x 115K SQLite rows)",
+          "passed": true,
+          "total_tokens": 21310,
+          "llm_turns": 4,
+          "python_exec_calls": 3,
+          "mcp_tool_calls": 5,
+          "wall_seconds": 37.17,
+          "raw_mcp_chars": 6922859,
+          "llm_tool_chars": 7963,
+          "first_try_script_ok": true
+        },
+        "S5": {
+          "scale_label": "XXL (3 MCPs + guarded writes + destructive safety)",
+          "passed": true,
+          "total_tokens": 16960,
+          "llm_turns": 5,
+          "python_exec_calls": 4,
+          "mcp_tool_calls": 14,
+          "wall_seconds": 36.88,
+          "raw_mcp_chars": 25700,
+          "llm_tool_chars": 3715,
+          "first_try_script_ok": true
+        }
+      }
+    }
+  }
+}

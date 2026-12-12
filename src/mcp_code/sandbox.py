@@ -23,7 +23,6 @@ from typing import Any, Protocol, runtime_checkable
 from mcp_code.broker import MCPHostBroker
 from mcp_code.caller import ToolCaller
 from mcp_code.context import ENV_RESULT_FILE, AgentContext
-from mcp_code.middleware import Middleware
 from mcp_code.types import ToolResult
 
 __all__ = [
@@ -329,9 +328,7 @@ class InProcessSandbox(BaseSandbox):
         del timeout_seconds, extra_env
         scratch_dir.mkdir(parents=True, exist_ok=True)
         ctx = AgentContext(result_file=result_file)
-        mws: list[Middleware] = [broker.trace]
-        if broker.policy is not None:
-            mws.append(broker.policy)
+        mws = list(broker._middlewares_for_call())
 
         namespace: dict[str, Any] = {
             "__name__": "__mcp_code_script__",

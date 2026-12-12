@@ -27,6 +27,7 @@ from mcp_code.errors import (
 )
 from mcp_code.middleware import (
     BaseMiddleware,
+    CacheMiddleware,
     DryRun,
     FileSink,
     Middleware,
@@ -82,6 +83,7 @@ __all__ = [
     # Middleware
     "Middleware",
     "BaseMiddleware",
+    "CacheMiddleware",
     "FileSink",
     "Retry",
     "Transform",

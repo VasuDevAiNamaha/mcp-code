@@ -29,7 +29,7 @@ _RUNTIME_HELPERS_DOC = """\
 #   <connector>.save_to_file(path, format="json"|"jsonl"|"text", append=False)
 #   ToolCaller(<connector>, [(tool, args), ...]).parallel(max_concurrency=5)
 #   <connector>.paginate(tool, args, cursor_param="cursor", cursor_path="next_cursor")
-#   ctx.return_result(value)                          # concise final answer -> LLM
+#   ctx.return_result(value)                          # return concise data from this script -> LLM
 #   ctx.register_artifact(name, path, summary="...")  # off-context file pointer -> LLM
 #   ctx.set_state(key, value)                         # cross-turn session/graph state
 """
@@ -115,9 +115,74 @@ class PythonClassRenderer:
             return mapping[t]
         if t == "array":
             return f"list[{self.render_type(schema.get('items'), defs)}]"
-        if t == "object" or "properties" in schema:
+        if t == "object" or "properties" in schema or "additionalProperties" in schema:
+            addl = schema.get("additionalProperties")
+            if isinstance(addl, Mapping) and "properties" not in schema:
+                return f"dict[str, {self.render_type(addl, defs)}]"
             return "dict[str, Any]"
         return "Any"
+
+    def _compact_field_type(self, schema: Any, defs: Mapping[str, Any]) -> str:
+        """Render a concise field type, expanding 1-level item keys for ``list[Model]``."""
+        resolved = _resolve_ref(schema, defs)
+        if isinstance(resolved, Mapping) and resolved.get("type") == "array":
+            item = _resolve_ref(resolved.get("items"), defs)
+            if isinstance(item, Mapping) and isinstance(item.get("properties"), Mapping):
+                item_keys = list(item["properties"].keys())[: self.max_return_fields]
+                return f"list[{{{', '.join(item_keys)}}}]"
+        return self.render_type(resolved, defs)
+
+    def render_object_fields(self, schema: Any, defs: Mapping[str, Any]) -> list[str]:
+        """Render typed object fields, e.g. ``['id: int', 'items: list[{key, title}]']``."""
+        resolved = _resolve_ref(schema, defs)
+        if not isinstance(resolved, Mapping):
+            return []
+        props = resolved.get("properties")
+        if not isinstance(props, Mapping):
+            return []
+        out: list[str] = []
+        for key in list(props.keys())[: self.max_return_fields]:
+            ft = self._compact_field_type(props[key], defs)
+            out.append(f"{key}: {ft}")
+        return out
+
+    def render_return_info(self, spec: ToolSpec) -> tuple[str, list[str]]:
+        """Return ``(return_type_annotation, docstring_lines)`` from MCP ``outputSchema``."""
+        if not spec.output_schema:
+            return (
+                "ToolResult[Any]",
+                ["returns: untyped (inspect type(res.unwrap()) before indexing)"],
+            )
+
+        out_defs_raw = (
+            spec.output_schema.get("$defs") or spec.output_schema.get("definitions") or {}
+        )
+        defs: Mapping[str, Any] = out_defs_raw if isinstance(out_defs_raw, Mapping) else {}
+        root = _resolve_ref(spec.output_schema, defs)
+
+        # Unwrap MCP 2.3's {"type": "object", "properties": {"result": <inner>}} envelope
+        unwrapped = root
+        if isinstance(root, Mapping):
+            props = root.get("properties")
+            if isinstance(props, Mapping) and set(props) == {"result"}:
+                unwrapped = _resolve_ref(props["result"], defs)
+
+        py_type = self.render_type(unwrapped, defs)
+        ret_annot = f"ToolResult[{py_type}]"
+        doc_lines: list[str] = []
+
+        if isinstance(unwrapped, Mapping):
+            if unwrapped.get("type") == "array":
+                item = _resolve_ref(unwrapped.get("items"), defs)
+                item_fields = self.render_object_fields(item, defs)
+                if item_fields:
+                    doc_lines.append(f"returns list items with keys: {', '.join(item_fields)}")
+            elif isinstance(unwrapped.get("properties"), Mapping):
+                fields = self.render_object_fields(unwrapped, defs)
+                if fields:
+                    doc_lines.append(f"result.data keys: {', '.join(fields)}")
+
+        return ret_annot, doc_lines
 
     def return_fields(self, schema: Any, defs: Mapping[str, Any]) -> list[str]:
         """Extract 1-level-deep return object field names from an output schema."""
@@ -168,16 +233,10 @@ class PythonClassRenderer:
         if flag_prefix or first_desc:
             doc_lines.append(f"{flag_prefix}{first_desc}".strip())
 
-        if spec.output_schema:
-            out_defs_raw = (
-                spec.output_schema.get("$defs") or spec.output_schema.get("definitions") or {}
-            )
-            out_defs: Mapping[str, Any] = out_defs_raw if isinstance(out_defs_raw, Mapping) else {}
-            out_fields = self.return_fields(spec.output_schema, out_defs)
-            if out_fields:
-                doc_lines.append(f"result.data keys: {', '.join(out_fields)}")
+        ret_annot, ret_docs = self.render_return_info(spec)
+        doc_lines.extend(ret_docs)
 
-        lines = [f"    def {spec.method_name}({sig_params}) -> ToolResult:"]
+        lines = [f"    def {spec.method_name}({sig_params}) -> {ret_annot}:"]
         if len(doc_lines) == 1:
             lines.append(f'        """{doc_lines[0]}"""')
         elif len(doc_lines) > 1:

@@ -12,7 +12,8 @@ res = atlassian.get_jira_ticket(issue_key="ENG-42")
 data = res.unwrap()  # raises ToolCallError if res.ok is False
 ```
 
-- **Smart JSON unwrapping:** Even if a third-party MCP server omits `outputSchema` and returns JSON inside `TextContent`, `res.data` is automatically parsed into a Python `dict` or `list`.
+- **Typed `ToolResult[T]` & MCP 2.3 `outputSchema`:** When servers declare return schemas, `PythonClassRenderer` unwraps MCP 2.3's `outputSchema` into concrete `ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`, and 1-level field shapes.
+- **Smart JSON & Attachment Unwrapping:** Even if a third-party MCP server omits `outputSchema` and returns JSON inside `TextContent`, `res.data` is automatically parsed into a Python `dict` or `list`. MCP 2.3 `ResourceLink` items are preserved in `res.meta["resources"]`, and binary `ImageContent` / `AudioContent` / `BlobResourceContents` are preserved in `res.meta["attachments"]`.
 - **Scalar unwrapping:** Servers wrapping primitives as `{"result": 7}` unwrap cleanly to `7`.
 - **Typo suggestions:** Misspelling `atlassian.get_jira_tikcet` raises `UnknownToolError` with close-match suggestions.
 
@@ -61,6 +62,7 @@ all_issues = [
 | `Transform` | `.transform(fn)` | Post-processes `res.data` (sync or async `fn`) |
 | `DryRun` | `.dry_run(mutating_only=True)` | Previews mutating calls while allowing `readOnlyHint=True` calls |
 | `PolicyGate` | `.with_policy(gate)` | Enforces call/write budgets, allow/deny lists, and `destructiveHint` blocks |
+| `CacheMiddleware` | `.use(CacheMiddleware(...))` *(default `cache=True` on SDK adapters)* | Host-side LRU+TTL cache for `read_only=True` tools; auto-invalidates on writes; never caches errors (`res.meta["cached"] = True`) |
 | `Trace` | `.with_trace(trace)` | Records every call's arguments, outcome, latency, and blocked `PolicyViolation` attempts |
 
 ### `PolicyGate` Presets

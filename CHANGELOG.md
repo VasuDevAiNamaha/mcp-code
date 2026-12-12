@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-13
+
+At-scale DX, MCP 2.3 typed schema rendering, host-side caching, zero-secret auth documentation, and the reproducible `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).
+
+### Added
+- **MCP 2.3 Typed `ToolResult[T]` & `outputSchema` Rendering (`types.py`, `render.py`):** Made `ToolResult(Generic[T])` using PEP 696 `TypeVar("T", default=Any)` (backwards-compatible with bare `ToolResult` under `mypy --strict`). `ToolResult.from_mcp()` now preserves MCP 2.3 `ResourceLink` (`meta["resources"]` + fallback `.data`) and binary attachments (`ImageContent`, `AudioContent`, `BlobResourceContents` in `meta["attachments"]`). `PythonClassRenderer` unwraps MCP 2.3's `{"type": "object", "properties": {"result": <inner>}}` envelope into exact return types (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`) and 1-level field/item shapes.
+- **Host-Side `CacheMiddleware` (`middleware.py`, `broker.py`, `runner.py`, `sandbox.py`, `adapters/base.py`):** Session-scoped LRU + TTL cache (`cache=True` by default on SDK integrations) for `read_only=True` tools; never caches failures, automatically invalidates a server's entries on writes, and marks cached responses with `res.meta["cached"] = True`.
+- **Reproducible At-Scale Benchmark Suite (`examples/scale_benchmark/`):** Replaces legacy `examples/agents_poc/` with a 3-server, 5-tier (`S1` Small → `S5` XXL: 17 MB / 115K-row SQLite + 12-page OAuth API + 2.30 MB JSONL) benchmark suite and compiled JSON results (`-99.13%` / `114.9×` fewer tokens and `2.02×` faster than raw MCP + separate Python).
+- **Zero-Secret Auth Guide, Best Practices & Example 08:** Added `docs/guides/authentication.md` (two-hop host-broker auth, static Bearer headers, OAuth 2.1 `OAuthClientProvider`, dynamic `httpx2.Auth`, `stdio` isolation, multi-tenant sessions), `docs/guides/best-practices.md`, and runnable `examples/08_authenticated_mcp_oauth.py`.
+
+### Fixed
+- **Automatic API Prompt Deduplication (`adapters/{base,langgraph,crewai,google_adk}.py`):** Calling `tools()` and `system_prompt()` / `backstory()` / `instruction()` in either order automatically embeds the rendered Python API once while preserving explicit `inline_api` / `include_api` overrides.
+- **Windows Virtual-Path Normalization (`adapters/deepagents.py`):** `MCPCodeSandboxBackend` rewrites leading-slash workspace script paths (`/script.py` → `script.py`) on Windows local shells only when `<root_dir>/script.py` exists, leaving CLI flags (`/c`, `/s`) and URLs untouched.
+
 ## [0.1.2] - 2026-12-13
 
 Agent ergonomics release informed by live A/B benchmarking with `openai/gpt-4o-mini` across LangChain `create_agent` and LangChain DeepAgents.
@@ -49,7 +63,8 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VasuDevAiNamaha/mcp-code/releases/tag/v0.1.0

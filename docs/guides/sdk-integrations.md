@@ -2,9 +2,9 @@
 
 Every SDK integration inherits from `BaseSDKIntegration`, giving you:
 
-- 1-line `from_config("mcp.json")` with `SubprocessSandbox()` + `PolicyGate.safe_default()`
-- Live Python class rendering (`render_api()`) for LLM prompts
-- Host-side `trace` audit log and `broker_env()`
+- 1-line `from_config("mcp.json")` with `SubprocessSandbox()`, `PolicyGate.safe_default()`, and `CacheMiddleware` (`cache=True`)
+- Live MCP 2.3 typed Python class rendering (`render_api()`) with automatic prompt deduplication
+- Host-side `trace` audit log, `cache` hit/miss telemetry, and `broker_env()`
 - Works both with and without `with` (lazy persistent broker + `weakref.finalize` cleanup)
 
 ---
@@ -18,12 +18,12 @@ from mcp_code.adapters import MCPCodeLangGraph
 mcp_lg = MCPCodeLangGraph.from_config("mcp.json")
 agent = create_agent(
     model="openai:gpt-4o",
-    tools=mcp_lg.tools(inline_api=True),  # Embeds the rendered Python API in run_mcp_code
-    system_prompt="You are an engineering ops assistant.",
+    tools=mcp_lg.tools(),
+    system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
 )
 ```
 
-- **Avoid duplicating the rendered API:** When `inline_api=True` (the default), the live Python API is already embedded inside the `run_mcp_code` tool description — pass your normal `system_prompt` instead of `mcp_lg.system_prompt(...)` to avoid sending the API block twice on every turn.
+- **Automatic API deduplication (`v0.1.3`):** Calling both `mcp_lg.tools()` and `mcp_lg.system_prompt(...)` in **either order** automatically embeds the rendered Python API block once (no duplicate tokens). Pass `inline_api=False` on `tools()` for progressive 3-tool discovery (`list` → `inspect` → `run`) on very large catalogs.
 - `return_command=False` *(default)*: uses `response_format="content_and_artifact"` so `ToolMessage.content` stays tiny while `ToolMessage.artifact` holds off-context files and the execution trace.
 - `return_command=True`: returns a LangGraph `Command(update=..., goto=...)`, automatically routing `ctx.set_control("approval_required", ...)` to your `human_review` node.
 
@@ -49,6 +49,7 @@ agent = create_deep_agent(
 - `MCPCodeSandboxBackend` dynamically subclasses `deepagents.backends.protocol.SandboxBackendProtocol` (when `deepagents` is installed) and delegates all sync + async protocol methods (`ls`, `read`, `write`, `edit`, `delete`, `grep`, `glob`, `execute`, `upload_files`, `download_files`, `id`).
 - DeepAgents uses its native `write_file` + `execute` tools; `from mcp_code import connect` inside the sandbox transparently calls your host MCP servers.
 - Reading `/mcp/API.py` returns a paginated `ReadResult` containing the live rendered Python classes on demand.
+- **Windows `virtual_mode` normalization (`v0.1.3`):** On Windows local shells, commands referencing virtual workspace paths like `python /script.py` are automatically rewritten to `python script.py` when `<root_dir>/script.py` exists, while CLI flags (`/c`, `/s`) and URLs remain untouched.
 - If you use DeepAgents with a non-shell `StateBackend`, fall back to `mcp_da.tools(inline_api=True)`.
 
 ---

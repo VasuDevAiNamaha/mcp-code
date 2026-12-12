@@ -23,7 +23,7 @@ def test_script_runner_inproc_and_eviction(registry: MCPRegistry, tmp_path: Path
     assert "atlassian" in runner.list_connectors()
     sig = runner.inspect_connector("atlassian")
     assert "class Atlassian:" in sig
-    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult:" in sig
+    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult[dict[str, Any]]:" in sig
     assert "DESTRUCTIVE" in sig
     assert "atlassian: Atlassian" in render_registry_api(registry)
 

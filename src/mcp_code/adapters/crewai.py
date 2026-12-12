@@ -27,16 +27,29 @@ class MCPCodeCrewAI(BaseSDKIntegration):
             )
     """
 
-    def backstory(self, base_backstory: str = "") -> str:
-        """Append live rendered Python MCP classes to a CrewAI Agent's backstory."""
+    def backstory(
+        self,
+        base_backstory: str = "",
+        *,
+        include_api: bool | None = None,
+    ) -> str:
+        """Append MCP coding instructions (and Python classes unless already in ``tools()``)."""
         return self.build_prompt(
             base_backstory,
             "You automate workflows by writing Python code with `run_mcp_code` using these "
             "connected MCP classes:",
+            include_api=include_api,
         )
 
-    def tools(self, *, inline_api: bool = True) -> list[Any]:
+    def tools(self, *, inline_api: bool | None = None) -> list[Any]:
         """Return CrewAI ``BaseTool`` instances backed by this integration's sandbox & broker."""
+        if inline_api is None:
+            if self._api_in_system_prompt:
+                return create_crewai_tools(self.runner, inline_api=False, single_tool=True)
+            self._api_inlined_in_tools = True
+            return create_crewai_tools(self.runner, inline_api=True)
+        if inline_api:
+            self._api_inlined_in_tools = True
         return create_crewai_tools(self.runner, inline_api=inline_api)
 
 
@@ -44,6 +57,7 @@ def create_crewai_tools(
     runner: ScriptRunner,
     *,
     inline_api: bool = False,
+    single_tool: bool = False,
 ) -> list[Any]:
     """Return CrewAI ``BaseTool`` instances backed by ``runner``."""
     try:
@@ -104,6 +118,6 @@ def create_crewai_tools(
         def _run(self, code: str) -> str:
             return runner.run(code).to_llm_text()
 
-    if inline_api:
+    if inline_api or single_tool:
         return [RunMCPCodeTool()]
     return [ListMCPConnectorsTool(), InspectMCPConnectorTool(), RunMCPCodeTool()]
