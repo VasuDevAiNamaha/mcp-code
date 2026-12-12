@@ -1,5 +1,15 @@
 # Releases
 
+## `v0.1.4` — 2026-12-13
+
+Documentation, pure icon-only brand mark, and verified middleware & caching guide release (refreshing the PyPI project page with absolute SVG icon URLs).
+
+- **Pure Icon-Only Brand Emblem:** Custom geometric SVG icon (`mcp-code-icon.svg`) configured as MkDocs `logo`/`favicon` and rendered cleanly on GitHub and PyPI.
+- **Verified Middleware & Caching Guide:** Dedicated [Middleware & Caching Guide](guides/middleware.md) backed by runnable `examples/09_middleware_and_caching.py` covering `CacheMiddleware`, `Retry`, `Transform`, `FileSink`, `DryRun`, custom `PolicyGate`, `Trace`, custom `BaseMiddleware`, and onion composition order.
+- **Diátaxis Documentation Structure:** Reorganized navigation into *Tutorials*, *How-To Guides*, *Explanation*, and *Releases*, with clean, jargon-free public copy across `README.md` and docs.
+
+---
+
 ## `v0.1.3` — 2026-12-13
 
 At-scale DX, MCP 2.3 typed schema rendering, host-side read caching, authentication architecture documentation, and the compiled `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).

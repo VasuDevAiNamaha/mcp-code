@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-13
+
+Documentation, brand icon, and verified middleware & caching showcase release.
+
+### Added
+- **Pure Icon-Only Brand Emblem (`docs/assets/mcp-code-icon.svg`):** Text-free geometric SVG icon wired into MkDocs (`logo` & `favicon`), GitHub `README.md`, and PyPI project description (with absolute raw GitHub URLs so icons render cleanly on PyPI).
+- **Verified Middleware & Caching Guide (`docs/guides/middleware.md`) + Example 09 (`examples/09_middleware_and_caching.py`):** End-to-end runnable showcase and documentation for `CacheMiddleware` (LRU+TTL & write invalidation), `Retry`, `Transform`, `FileSink`, `DryRun`, custom `PolicyGate.check()`, `Trace`, custom `BaseMiddleware`, and onion composition order.
+
+### Improved
+- **Diátaxis & Public Documentation Polish (`mkdocs.yml`, `README.md`, `docs/`):** Reorganized navigation into Tutorials / How-To Guides / Explanation / Releases and replaced internal benchmark labels with universal workload descriptions across public docs.
+
 ## [0.1.3] - 2026-12-13
 
 At-scale DX, MCP 2.3 typed schema rendering, host-side caching, zero-secret auth documentation, and the reproducible `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).
@@ -63,7 +74,8 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.0...v0.1.1
