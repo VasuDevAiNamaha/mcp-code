@@ -278,16 +278,17 @@ Every core abstraction ships an extensible base class so you can tailor `mcp-cod
 
 ## Try the Examples
 
-All 6 examples run out-of-the-box with **no API keys**—including a **live cross-MCP run** against public DeepWiki HTTP MCP (`https://mcp.deepwiki.com/mcp`) and a real local stdio MCP subprocess:
+Examples `01`–`06` run out-of-the-box with **no API keys**—including a **live cross-MCP run** against public DeepWiki HTTP MCP (`https://mcp.deepwiki.com/mcp`) and a real local stdio MCP subprocess—and Example `07` connects a **live OpenRouter LLM** (free models supported):
 
 ```bash
 uv sync --all-groups --extra langgraph
 uv run python examples/01_standalone_python.py
 uv run python examples/02_langgraph_agent.py
 uv run python examples/03_google_adk_agent.py
-uv run python examples/04_deepagents_agent.py
+uv run --extra deepagents python examples/04_deepagents_agent.py  # Real LocalShellBackend!
 uv run python examples/05_crewai_agent.py
-uv run python examples/06_live_deepwiki_and_stdio.py   # Live public DeepWiki + local stdio MCP!
+uv run python examples/06_live_deepwiki_and_stdio.py              # Live public DeepWiki + stdio MCP!
+OR_API="sk-or-..." uv run python examples/07_real_llm_openrouter.py  # Live OpenRouter LLM agent!
 ```
 
 See [`examples/README.md`](examples/README.md) for details.

@@ -1,38 +1,22 @@
-# `mcp-code` v0.1.0 Release Notes
+# `mcp-code` v0.1.1 Release Notes
 
-We are excited to release **`mcp-code` v0.1.0** — a composable, library-first Python SDK built directly on the official base `mcp>=2.3` SDK that turns any MCP server into an idiomatic Python coding interface for AI agents and developers.
+`v0.1.1` hardens `mcp-code` based on real-world live LLM evaluation (`nvidia/nemotron-3.5-super-vl:free` across LangChain `create_agent`, LangChain DeepAgents `0.7`, public DeepWiki HTTP MCP, and local stdio MCP).
 
-## What's New in `v0.1.0`
+## What's Fixed & Improved
 
-### 1. Native Python Coding Interface Over the Base MCP SDK
-- **`MCPRegistry`** connects to any stdio, Streamable HTTP, or in-process MCP server (including standard `mcp.json` files with `${VAR}` and `${VAR:-default}` expansion) — with **zero FastMCP dependency**.
-- **`Connector`** exposes every MCP tool as a Pythonic method (`atlassian.get_jira_ticket(issue_key="ENG-42")`) with automatic `snake_case` ↔ `camelCase` argument mapping, smart JSON unwrapping for `TextContent` responses, and close-match typo suggestions.
-- **`ToolCaller`** brings native Python idioms to MCP workflows: single calls, lazy & bounded-parallel batch iteration (`for r in caller.parallel(4):`), cursor auto-pagination (`.paginate(...)`), and immutable fluent chains via `PipelineMixin`.
-- **Built-in Middleware & Safety Presets:** `FileSink` (`.save_to_file()` for `json`/`jsonl`/`text`), `Retry`, `Transform`, `Trace`, `DryRun`, and `PolicyGate` (`safe_default()`, `read_only()`, `unrestricted()`).
+- **Full `deepagents>=0.7` `SandboxBackendProtocol` Compliance ([#10](https://github.com/VasuDevAiNamaha/mcp-code/pull/10), closes [#3](https://github.com/VasuDevAiNamaha/mcp-code/issues/3)):**
+  - `MCPCodeSandboxBackend` now dynamically subclasses `SandboxBackendProtocol` (with zero hard dependency when `deepagents` is not installed) and explicitly implements all sync + async protocol methods (`ls`, `read`, `write`, `edit`, `delete`, `grep`, `glob`, `execute`, `upload_files`, `download_files`, `id`).
+  - Virtual `/mcp/API.py` reads return proper paginated `deepagents` `ReadResult` objects when wrapping real `LocalShellBackend` instances.
+- **Complete Security Audit Logging in `Trace` ([#9](https://github.com/VasuDevAiNamaha/mcp-code/pull/9), closes [#4](https://github.com/VasuDevAiNamaha/mcp-code/issues/4)):**
+  - Blocked `PolicyViolation` attempts (destructive tools, call/write budgets) and inner middleware errors are now recorded in `trace.records` (`ok=False`) before re-raising, both locally and across `MCPHostBroker`.
+- **Better LLM Coding Ergonomics & Artifact Auto-Detection ([#8](https://github.com/VasuDevAiNamaha/mcp-code/pull/8), closes [#5](https://github.com/VasuDevAiNamaha/mcp-code/issues/5), [#6](https://github.com/VasuDevAiNamaha/mcp-code/issues/6)):**
+  - Live rendered Python classes explicitly clarify that connectors, `scratch_dir: Path`, `ToolCaller`, and `ctx` are pre-bound in scope (`DO NOT import`) and show modifier-before-call syntax (`<connector>.dry_run().<method>(...)`).
+  - `AgentContext.register_artifact()` automatically resolves relative paths to absolute paths and infers `mime_type` (`.txt`, `.json`, `.jsonl`, `.md`, `.csv`, etc.).
+- **Upgraded Examples & Docs ([#7](https://github.com/VasuDevAiNamaha/mcp-code/issues/7)):**
+  - Real `LocalShellBackend` in `examples/04_deepagents_agent.py` + new live OpenRouter LLM example `examples/07_real_llm_openrouter.py`.
 
-### 2. Live Python Class Rendering (Zero Stub Files)
-- `PythonClassRenderer` (`render_connector_class`, `render_registry_api`) renders connected MCP servers live as typed Python `class` definitions (`Literal[...]`, `$ref` resolution, `[read-only]` / `[DESTRUCTIVE]` annotations, return field hints) for LLM prompts and tool descriptions.
-
-### 3. Zero-Secret Host Broker & Pluggable Sandboxes
-- **`MCPHostBroker`** + stdlib-only **`BridgeBackend`** + 1-line **`from mcp_code import connect`** let normal Python scripts run inside isolated sandboxes (`SubprocessSandbox`, `DockerSandbox`, or external SDK sandboxes) while all MCP credentials, `PolicyGate` budgets, and `Trace` logs stay strictly on the host.
-
-### 4. Multi-Channel Context Engineering
-- **`AgentContext`** (`return_result`, `register_artifact`, `set_state`, `set_control`), **`ExecutionEnvelope`**, and **`ContextBudgetGuard`** keep LLM prompts lean and automatically evict oversized outputs to disk with bounded previews.
-
-### 5. First-Class Per-SDK Integrations (`BaseSDKIntegration`)
-- **`MCPCodeLangGraph`** — LangChain `create_agent` & LangGraph `StateGraph` (`ToolMessage(content, artifact)` + `Command` routing).
-- **`MCPCodeDeepAgent`** — `wrap_backend()` wraps DeepAgents' native `SandboxBackendProtocol` + virtual `/mcp/API.py`.
-- **`MCPCodeADK`** — `code_executor()` subclasses Google ADK's native `BaseCodeExecutor` + ADK function tools.
-- **`MCPCodeCrewAI`** — CrewAI `BaseTool` + `Agent` backed by pluggable `Sandbox` + `MCPHostBroker`.
-- All integrations support 1-line `from_config("mcp.json")` and work both with and without `with` (lazy persistent broker + `weakref.finalize` cleanup).
-
-## Install
+## Upgrade
 
 ```bash
-pip install mcp-code
-# Optional SDK extras (Python 3.11+):
-pip install "mcp-code[langgraph]"
-pip install "mcp-code[deepagents]"
-pip install "mcp-code[google-adk]"
-pip install "mcp-code[crewai]"
+pip install -U mcp-code
 ```

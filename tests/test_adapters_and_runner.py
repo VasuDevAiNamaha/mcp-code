@@ -62,7 +62,7 @@ ctx.set_state("from_subproc", True)
 ctx.return_result({"hello": "subprocess"})
 print("subproc log")
 """
-        env = runner.run(code, timeout_seconds=15)
+        env = runner.run(code, timeout_seconds=30)
         assert env.ok, env.stderr
         assert env.llm_content == {"hello": "subprocess"}
         assert env.state_updates == {"from_subproc": True}

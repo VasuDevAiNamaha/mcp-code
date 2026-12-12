@@ -61,7 +61,7 @@ all_issues = [
 | `Transform` | `.transform(fn)` | Post-processes `res.data` (sync or async `fn`) |
 | `DryRun` | `.dry_run(mutating_only=True)` | Previews mutating calls while allowing `readOnlyHint=True` calls |
 | `PolicyGate` | `.with_policy(gate)` | Enforces call/write budgets, allow/deny lists, and `destructiveHint` blocks |
-| `Trace` | `.with_trace(trace)` | Records every call's arguments, outcome, and latency |
+| `Trace` | `.with_trace(trace)` | Records every call's arguments, outcome, latency, and blocked `PolicyViolation` attempts |
 
 ### `PolicyGate` Presets
 
