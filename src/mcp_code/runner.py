@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import tempfile
 import uuid
+import weakref
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
+from typing import Any
 
 from mcp_code.broker import MCPHostBroker
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
@@ -64,6 +66,7 @@ class ScriptRunner:
         self.sandbox: Sandbox = sandbox or InProcessSandbox()
         self._external_broker = broker
         self._owned_broker: MCPHostBroker | None = None
+        self._broker_finalizer: weakref.finalize[Any, Any] | None = None
         self.scratch_dir = (
             Path(scratch_dir) if scratch_dir else Path(tempfile.gettempdir()) / "mcp-code-scratch"
         )
@@ -79,33 +82,28 @@ class ScriptRunner:
         self.prebind_connectors = prebind_connectors
 
     # ------------------------------------------------------------------ broker lifecycle
-    def _ensure_broker(self) -> tuple[MCPHostBroker, bool]:
-        """Return ``(broker, ephemeral)`` — starts an ephemeral broker if not entered."""
+    def _get_or_create_broker(self, *, start_http: bool) -> MCPHostBroker:
         if self._external_broker is not None:
-            return self._external_broker, False
-        if self._owned_broker is not None:
-            return self._owned_broker, False
-        ephemeral = MCPHostBroker(
-            self.registry,
-            policy=self.policy,
-            middlewares=self.extra_middlewares,
-        )
-        if not isinstance(self.sandbox, InProcessSandbox):
-            ephemeral.start()
-        return ephemeral, True
-
-    def start(self) -> ScriptRunner:
-        if self._external_broker is None and self._owned_broker is None:
-            broker = MCPHostBroker(
+            return self._external_broker
+        if self._owned_broker is None:
+            self._owned_broker = MCPHostBroker(
                 self.registry,
                 policy=self.policy,
                 middlewares=self.extra_middlewares,
             )
-            broker.start()
-            self._owned_broker = broker
+            self._broker_finalizer = weakref.finalize(self, self._owned_broker.stop)
+        if start_http and self._owned_broker._server is None:
+            self._owned_broker.start()
+        return self._owned_broker
+
+    def start(self) -> ScriptRunner:
+        self._get_or_create_broker(start_http=True)
         return self
 
     def close(self) -> None:
+        if self._broker_finalizer is not None:
+            self._broker_finalizer.detach()
+            self._broker_finalizer = None
         if self._owned_broker is not None:
             self._owned_broker.stop()
             self._owned_broker = None
@@ -123,12 +121,7 @@ class ScriptRunner:
 
     @property
     def broker(self) -> MCPHostBroker:
-        if self._external_broker is not None:
-            return self._external_broker
-        if self._owned_broker is None:
-            self.start()
-        assert self._owned_broker is not None
-        return self._owned_broker
+        return self._get_or_create_broker(start_http=True)
 
     # ------------------------------------------------------------------ discovery helpers
     def list_connectors(self) -> str:
@@ -171,24 +164,22 @@ class ScriptRunner:
         run_dir.mkdir(parents=True, exist_ok=True)
         result_file = run_dir / "envelope.json"
 
-        broker, ephemeral = self._ensure_broker()
+        broker = self._get_or_create_broker(
+            start_http=not isinstance(self.sandbox, InProcessSandbox)
+        )
         trace_before = len(broker.trace.records)
-        try:
-            res = self.sandbox.execute(
-                code,
-                broker=broker,
-                scratch_dir=self.scratch_dir,
-                result_file=result_file,
-                prebind_connectors=self.registry.names if self.prebind_connectors else (),
-                timeout_seconds=(
-                    timeout_seconds if timeout_seconds is not None else self.timeout_seconds
-                ),
-                extra_env=extra_env,
-            )
-            run_trace = list(broker.trace.records[trace_before:])
-        finally:
-            if ephemeral:
-                broker.stop()
+        res = self.sandbox.execute(
+            code,
+            broker=broker,
+            scratch_dir=self.scratch_dir,
+            result_file=result_file,
+            prebind_connectors=self.registry.names if self.prebind_connectors else (),
+            timeout_seconds=(
+                timeout_seconds if timeout_seconds is not None else self.timeout_seconds
+            ),
+            extra_env=extra_env,
+        )
+        run_trace = list(broker.trace.records[trace_before:])
 
         env = _load_side_channel(result_file)
         env.stdout = res.stdout

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import weakref
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
@@ -52,6 +53,9 @@ class BaseSDKIntegration:
     ) -> None:
         self.registry = registry
         self._owns_registry = owns_registry
+        self._registry_finalizer: weakref.finalize[Any, Any] | None = (
+            weakref.finalize(self, registry.close) if owns_registry else None
+        )
         self.runner = ScriptRunner(
             registry,
             sandbox=sandbox if sandbox is not None else self.default_sandbox(),
@@ -103,6 +107,9 @@ class BaseSDKIntegration:
         return self
 
     def close(self) -> None:
+        if self._registry_finalizer is not None:
+            self._registry_finalizer.detach()
+            self._registry_finalizer = None
         try:
             self.runner.close()
         finally:

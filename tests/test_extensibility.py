@@ -157,9 +157,17 @@ def test_base_sdk_integration_subclass_and_from_config(tmp_path: Path) -> None:
         assert env.llm_content == {"lines": 1, "words": 3, "chars": 17}
         assert len(custom.trace) == 1
 
-    # Verify MCPCodeLangGraph also inherits 1-line from_config()
+    # Verify MCPCodeLangGraph also works WITHOUT `with` (lazy broker + trace + explicit close)
     pytest.importorskip("langchain_core")
-    with MCPCodeLangGraph.from_config(cfg, scratch_dir=tmp_path) as mcp_lg:
+    mcp_lg = MCPCodeLangGraph.from_config(cfg, scratch_dir=tmp_path)
+    try:
         tools = mcp_lg.tools(inline_api=True)
         assert len(tools) == 1
         assert "class Workspace:" in tools[0].description
+        content, _ = tools[0].func(
+            "ctx.return_result(workspace.word_stats(text='no with block needed').unwrap())"
+        )
+        assert '"words": 4' in content
+        assert len(mcp_lg.trace) == 1
+    finally:
+        mcp_lg.close()
