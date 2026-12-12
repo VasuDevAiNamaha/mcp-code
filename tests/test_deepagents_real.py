@@ -181,7 +181,8 @@ def test_wrapped_local_shell_execute_talks_to_host_broker(
             "atlassian = connect('atlassian')\n"
             "print(atlassian.add_numbers(a=19, b=23).unwrap())\n"
         )
-        assert wrapped.write("/calc.py", script_code).error is None
+        write_calc = wrapped.write("/calc.py", script_code)
+        assert write_calc.error is None
 
         res = wrapped.execute(f'"{sys.executable}" calc.py', timeout=30)
         assert isinstance(res, ExecuteResponse)
@@ -198,7 +199,8 @@ def test_wrapped_local_shell_execute_talks_to_host_broker(
             "except PolicyViolation as exc:\n"
             "    print('BLOCKED:', exc)\n"
         )
-        assert wrapped.write("/blocked.py", blocked_script).error is None
+        write_blocked = wrapped.write("/blocked.py", blocked_script)
+        assert write_blocked.error is None
         res_blocked = wrapped.execute(f'"{sys.executable}" blocked.py', timeout=30)
         assert res_blocked.exit_code == 0, res_blocked.output
         assert "BLOCKED:" in res_blocked.output
