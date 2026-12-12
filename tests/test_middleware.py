@@ -111,3 +111,66 @@ def test_trace_records_calls(registry: MCPRegistry) -> None:
     assert trace.records[0].ok is True
     assert trace.records[1].ok is False
     assert trace.records[0].tool == "getJiraTicket"
+
+
+def test_trace_records_policy_violations_and_reraises(registry: MCPRegistry) -> None:
+    trace = Trace()
+    atlassian = (
+        registry.connector("atlassian")
+        .with_trace(trace)
+        .with_policy(PolicyGate(max_calls=1, allow_destructive=False))
+    )
+
+    # Blocked destructive call is recorded and still raises PolicyViolation
+    with pytest.raises(PolicyViolation, match="destructive"):
+        atlassian.delete_jira_ticket(issue_key="ENG-1")
+
+    assert len(trace.records) == 1
+    blocked = trace.records[0]
+    assert blocked.server == "atlassian"
+    assert blocked.tool == "delete_jira_ticket"
+    assert blocked.arguments == {"issueKey": "ENG-1"}
+    assert blocked.ok is False
+    assert blocked.dry_run is False
+    assert blocked.duration_ms >= 0.0
+    assert blocked.error is not None
+    assert "PolicyViolation" in blocked.error
+    assert "destructive" in blocked.error
+
+    # Allowed read call succeeds and consumes the 1-call budget
+    res = atlassian.get_jira_ticket(issue_key="ENG-1")
+    assert res.ok
+    assert len(trace.records) == 2
+    assert trace.records[1].ok is True
+
+    # Budget-exhausted call is also recorded and still raises PolicyViolation
+    with pytest.raises(PolicyViolation, match="budget"):
+        atlassian.get_jira_ticket(issue_key="ENG-2")
+
+    assert len(trace.records) == 3
+    budget_rec = trace.records[2]
+    assert budget_rec.tool == "getJiraTicket"
+    assert budget_rec.arguments == {"issueKey": "ENG-2"}
+    assert budget_rec.ok is False
+    assert budget_rec.dry_run is False
+    assert budget_rec.error is not None
+    assert "PolicyViolation" in budget_rec.error
+    assert "budget" in budget_rec.error
+
+
+def test_trace_records_inner_middleware_exception_and_reraises(registry: MCPRegistry) -> None:
+    class BoomMiddleware:
+        async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+            raise RuntimeError("boom")
+
+    trace = Trace()
+    atlassian = registry.connector("atlassian").with_trace(trace).use(BoomMiddleware())
+
+    with pytest.raises(RuntimeError, match="boom"):
+        atlassian.get_jira_ticket(issue_key="ENG-1")
+
+    assert len(trace.records) == 1
+    rec = trace.records[0]
+    assert rec.ok is False
+    assert rec.dry_run is False
+    assert rec.error == "RuntimeError: boom"

@@ -167,7 +167,21 @@ class Trace:
 
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
         start = time.perf_counter()
-        result = await call_next(request)
+        try:
+            result = await call_next(request)
+        except Exception as exc:
+            self.records.append(
+                ToolCallRecord(
+                    server=request.server,
+                    tool=request.tool,
+                    arguments=dict(request.arguments),
+                    ok=False,
+                    duration_ms=(time.perf_counter() - start) * 1000,
+                    error=f"{type(exc).__name__}: {exc}",
+                    dry_run=False,
+                )
+            )
+            raise
         self.records.append(
             ToolCallRecord(
                 server=request.server,
