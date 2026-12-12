@@ -7,7 +7,7 @@ from typing import Annotated, Any, TypedDict
 
 import pytest
 
-from mcp_code import MCPRegistry, PolicyGate, ScriptRunner
+from mcp_code import MCPRegistry, PolicyGate, ScriptRunner, render_registry_api
 from mcp_code.adapters import create_adk_tools, create_deepagents_tools, create_langgraph_tools
 
 
@@ -22,8 +22,10 @@ def test_script_runner_inproc_and_eviction(registry: MCPRegistry, tmp_path: Path
 
     assert "atlassian" in runner.list_connectors()
     sig = runner.inspect_connector("atlassian")
-    assert "atlassian.get_jira_ticket" in sig
+    assert "class Atlassian:" in sig
+    assert "def get_jira_ticket(self, *, issue_key: str) -> ToolResult:" in sig
     assert "DESTRUCTIVE" in sig
+    assert "atlassian: Atlassian" in render_registry_api(registry)
 
     # Script fetches tickets, saves full JSON to scratch, returns concise answer
     code = """
@@ -145,8 +147,9 @@ def test_live_langgraph_state_graph_content_and_artifact(
     tool_msgs = [m for m in final["messages"] if isinstance(m, ToolMessage)]
     assert len(tool_msgs) == 2
 
-    # First tool message: connector inspection
-    assert "atlassian.get_jira_ticket" in str(tool_msgs[0].content)
+    # First tool message: live Python class definition
+    assert "class Atlassian:" in str(tool_msgs[0].content)
+    assert "def get_jira_ticket" in str(tool_msgs[0].content)
 
     # Second tool message: compact LLM content + off-context artifact + trace
     payload = json.loads(str(tool_msgs[1].content))
@@ -266,3 +269,14 @@ def test_deepagents_adapter(registry: MCPRegistry, tmp_path: Path) -> None:
         "inspect_mcp_connector",
         "run_mcp_code",
     ]
+
+    # inline_api=True embeds live Python classes directly into one run_mcp_code tool
+    inline_tools = create_deepagents_tools(runner, inline_api=True)
+    assert len(inline_tools) == 1
+    assert "class Atlassian:" in inline_tools[0].description
+    assert "def get_jira_ticket" in inline_tools[0].description
+
+    # ADK inline_api=True embeds live Python classes into __doc__
+    adk_inline = create_adk_tools(runner, inline_api=True)
+    assert len(adk_inline) == 1
+    assert "class Atlassian:" in (adk_inline[0].__doc__ or "")

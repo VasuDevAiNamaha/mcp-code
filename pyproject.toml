@@ -43,6 +43,9 @@ deepagents = [
 google-adk = [
     "google-adk>=2.0; python_version >= '3.11'",
 ]
+crewai = [
+    "crewai>=0.100; python_version >= '3.11'",
+]
 
 [project.urls]
 Homepage = "https://github.com/VasuDevAiNamaha/mcp-code"

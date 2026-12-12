@@ -22,8 +22,16 @@ from mcp_code.runner import ScriptRunner
 __all__ = ["create_adk_tools"]
 
 
-def create_adk_tools(runner: ScriptRunner) -> list[Callable[..., Any]]:
-    """Return Google ADK-compatible tool functions backed by ``runner``."""
+def create_adk_tools(
+    runner: ScriptRunner,
+    *,
+    inline_api: bool = False,
+) -> list[Callable[..., Any]]:
+    """Return Google ADK-compatible tool functions backed by ``runner``.
+
+    When ``inline_api=True``, embeds the live Python class definitions directly
+    into ``run_mcp_code.__doc__`` and returns only ``[run_mcp_code]``.
+    """
 
     def list_mcp_connectors() -> str:
         """List all connected MCP servers and a brief preview of their methods."""
@@ -76,6 +84,12 @@ def create_adk_tools(runner: ScriptRunner) -> list[Callable[..., Any]]:
             out["adk_artifacts"] = saved_artifacts
         return out
 
+    if inline_api:
+        run_mcp_code.__doc__ = (
+            "Run Python code with connected MCP classes, ToolCaller, and ctx pre-bound.\n\n"
+            f"Connected MCP Python API:\n```python\n{runner.render_api()}\n```"
+        )
+        return [run_mcp_code]
     return [list_mcp_connectors, inspect_mcp_connector, run_mcp_code]
 
 

@@ -21,13 +21,15 @@ def create_langgraph_tools(
     *,
     return_command: bool = False,
     approval_node: str = "human_review",
+    inline_api: bool = False,
 ) -> list[Any]:
     """Build LangChain/LangGraph tools backed by ``runner``.
 
-    Returns three tools:
-    * ``list_mcp_connectors`` — compact overview of connected MCP servers
-    * ``inspect_mcp_connector`` — Python method signatures for one connector
-    * ``run_mcp_code`` — executes Python code with all connectors pre-bound
+    * ``inline_api=False`` (default): returns ``[list_mcp_connectors,
+      inspect_mcp_connector, run_mcp_code]`` for progressive discovery.
+    * ``inline_api=True``: embeds the live rendered Python ``class`` definitions
+      for all connected MCP servers straight into ``run_mcp_code``'s description
+      and returns ``[run_mcp_code]`` (zero discovery round-trips).
     """
     try:
         from langchain_core.tools import StructuredTool
@@ -56,6 +58,16 @@ def create_langgraph_tools(
         description=("Inspect Python method signatures for one MCP connector before writing code."),
     )
 
+    exec_description = (
+        "Run Python code using pre-bound MCP connector classes, `ToolCaller`, and `ctx` "
+        "(`ctx.return_result(...)`, `ctx.register_artifact(...)`)."
+    )
+    if inline_api:
+        api_block = runner.render_api()
+        exec_description = (
+            f"{exec_description}\n\nConnected MCP Python API:\n```python\n{api_block}\n```"
+        )
+
     if not return_command:
 
         def run_mcp_code(code: str) -> tuple[str, dict[str, Any]]:
@@ -81,21 +93,17 @@ def create_langgraph_tools(
         exec_tool = StructuredTool.from_function(
             func=run_mcp_code,
             name="run_mcp_code",
-            description=(
-                "Run Python code using pre-bound MCP connectors "
-                "(e.g. `atlassian.get_jira_ticket(...)`), `ToolCaller`, and `ctx` "
-                "(`ctx.return_result(...)`, `ctx.register_artifact(...)`)."
-            ),
+            description=exec_description,
             response_format="content_and_artifact",
         )
-        return [list_tool, inspect_tool, exec_tool]
+        return [exec_tool] if inline_api else [list_tool, inspect_tool, exec_tool]
 
     # Command mode: updates LangGraph state + routes dynamically on ControlSignal
     from langchain_core.messages import ToolMessage
     from langchain_core.tools import InjectedToolCallId, tool
     from langgraph.types import Command
 
-    @tool("run_mcp_code")
+    @tool("run_mcp_code", description=exec_description)
     def run_mcp_code_cmd(
         code: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
@@ -117,4 +125,4 @@ def create_langgraph_tools(
                 return Command(goto=target, update=update)
         return Command(update=update)
 
-    return [list_tool, inspect_tool, run_mcp_code_cmd]
+    return [run_mcp_code_cmd] if inline_api else [list_tool, inspect_tool, run_mcp_code_cmd]

@@ -31,6 +31,7 @@ from mcp_code.context import ENV_RESULT_FILE, AgentContext
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
 from mcp_code.middleware import Middleware, PolicyGate, Trace
 from mcp_code.registry import MCPRegistry
+from mcp_code.render import render_connector_class, render_registry_api
 
 __all__ = ["ScriptRunner"]
 
@@ -43,32 +44,6 @@ def _format_connector_summary(registry: MCPRegistry) -> str:
         more = f", +{len(tools) - 6} more" if len(tools) > 6 else ""
         lines.append(f"- {name} ({len(tools)} tools): {preview}{more}")
     return "\n".join(lines) or "(no connectors registered)"
-
-
-def _format_connector_signature(registry: MCPRegistry, name: str) -> str:
-    """Compact Pythonic signature guide for one connector (token-efficient for LLMs)."""
-    connector = registry.connector(name)
-    tools = connector.tools()
-    lines = [f"# Connector: `{name}` (available in scope as `{name}`)\n"]
-    for spec in tools:
-        required = set(spec.required)
-        params: list[str] = []
-        for pname, pinfo in spec.parameters.items():
-            ptype = pinfo.get("type", "Any") if isinstance(pinfo, Mapping) else "Any"
-            suffix = "" if pname in required else " = ..."
-            params.append(f"{pname}: {ptype}{suffix}")
-        sig = f"{name}.{spec.method_name}({', '.join(params)}) -> ToolResult"
-        flags: list[str] = []
-        if spec.read_only:
-            flags.append("read-only")
-        if spec.destructive:
-            flags.append("DESTRUCTIVE")
-        flag_str = f" [{', '.join(flags)}]" if flags else ""
-        lines.append(f"- `{sig}`{flag_str}")
-        if spec.description:
-            first_line = spec.description.strip().splitlines()[0]
-            lines.append(f"  {first_line}")
-    return "\n".join(lines)
 
 
 class ScriptRunner:
@@ -103,9 +78,26 @@ class ScriptRunner:
         """Return a compact 1-line-per-connector catalog for progressive discovery."""
         return _format_connector_summary(self.registry)
 
-    def inspect_connector(self, name: str) -> str:
-        """Return compact Pythonic method signatures for connector ``name``."""
-        return _format_connector_signature(self.registry, name)
+    def inspect_connector(self, name: str, *, include_helpers: bool = True) -> str:
+        """Render connector ``name`` as a live Python class definition for the LLM."""
+        return render_connector_class(
+            name,
+            self.registry.connector(name).tools(),
+            include_helpers=include_helpers,
+        )
+
+    def render_api(
+        self,
+        *,
+        connectors: list[str] | None = None,
+        include_helpers: bool = True,
+    ) -> str:
+        """Render all (or selected) connected MCP servers as live Python classes."""
+        return render_registry_api(
+            self.registry,
+            connectors=connectors,
+            include_helpers=include_helpers,
+        )
 
     # ------------------------------------------------------------------ execution
     def run(self, code: str, *, run_id: str | None = None) -> ExecutionEnvelope:

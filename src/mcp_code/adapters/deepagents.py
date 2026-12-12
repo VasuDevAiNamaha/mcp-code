@@ -17,11 +17,15 @@ from mcp_code.runner import ScriptRunner
 __all__ = ["create_deepagents_tools"]
 
 
-def create_deepagents_tools(runner: ScriptRunner) -> list[Any]:
+def create_deepagents_tools(
+    runner: ScriptRunner,
+    *,
+    inline_api: bool = False,
+) -> list[Any]:
     """Return DeepAgents-ready tools backed by ``runner``.
 
     Uses ``response_format="content_and_artifact"`` so large payloads stay on
     disk under ``runner.scratch_dir`` while the agent receives compact previews
     and exact file paths.
     """
-    return create_langgraph_tools(runner, return_command=False)
+    return create_langgraph_tools(runner, return_command=False, inline_api=inline_api)

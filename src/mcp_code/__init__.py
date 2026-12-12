@@ -19,6 +19,7 @@ from mcp_code.errors import (
 )
 from mcp_code.middleware import DryRun, FileSink, Middleware, PolicyGate, Retry, Trace, Transform
 from mcp_code.registry import MCPRegistry
+from mcp_code.render import render_connector_class, render_registry_api
 from mcp_code.runner import ScriptRunner
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, ToolSpec
 
@@ -47,9 +48,11 @@ __all__ = [
     "Trace",
     "DryRun",
     "PolicyGate",
-    # Agent Context, Runner & Envelope
+    # Agent Context, Runner, Live Class Renderer & Envelope
     "ScriptRunner",
     "AgentContext",
+    "render_connector_class",
+    "render_registry_api",
     "ExecutionEnvelope",
     "ArtifactRef",
     "ControlSignal",
