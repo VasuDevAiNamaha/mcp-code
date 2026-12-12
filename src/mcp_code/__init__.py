@@ -49,9 +49,12 @@ from mcp_code.sandbox import (
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, ToolSpec
 
 try:
-    __version__ = version("mcp-code")
-except PackageNotFoundError:
-    __version__ = "0.0.0"
+    from mcp_code._version import __version__
+except ImportError:
+    try:
+        __version__ = version("mcp-code")
+    except PackageNotFoundError:
+        __version__ = "0.1.0.dev0"
 
 __all__ = [
     "__version__",

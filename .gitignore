@@ -22,7 +22,9 @@ venv/
 coverage.xml
 htmlcov/
 
-# Runtime output
+# Build / generated
+src/mcp_code/_version.py
+site/
 scratch/
 .mcp-code/
 

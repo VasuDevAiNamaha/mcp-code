@@ -1,0 +1,64 @@
+site_name: mcp-code
+site_description: Turn any MCP server into a composable, idiomatic Python coding interface for AI agents and developers.
+site_url: https://vasudevainamaha.github.io/mcp-code/
+repo_url: https://github.com/VasuDevAiNamaha/mcp-code
+repo_name: VasuDevAiNamaha/mcp-code
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+    - search.suggest
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Guides:
+      - ToolCaller, Connector & Middleware: guides/tool-caller.md
+      - Host Broker, Sandboxes & Context: guides/context-and-sandboxes.md
+      - Agent SDK Integrations: guides/sdk-integrations.md
+      - SOLID Extensibility: guides/extensibility.md
+  - Releases: releases.md
