@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a new abstraction, middleware, adapter, or capability
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to do with MCP tools in code?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: Show how you'd like to write it.
+      render: python
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - ToolCaller / Connector
+        - Middleware
+        - Agent context / ExecutionEnvelope
+        - Harness adapter (LangGraph / ADK / DeepAgents / other)
+        - Sandbox / Broker
+        - Stub generation
+        - Other

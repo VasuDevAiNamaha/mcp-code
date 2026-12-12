@@ -1,0 +1,198 @@
+"""Multi-channel execution envelope and automatic context-budget guard.
+
+Maps cleanly onto LangGraph (``ToolMessage(content, artifact)`` + ``Command``),
+LangChain DeepAgents (``FilesystemMiddleware`` eviction), Google ADK
+(``ToolContext.save_artifact`` + ``state`` + ``actions.skip_summarization``),
+and raw MCP servers.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from mcp_code.types import ToolCallRecord
+
+__all__ = [
+    "ArtifactRef",
+    "ContextBudgetGuard",
+    "ControlSignal",
+    "ExecutionEnvelope",
+]
+
+
+@dataclass(frozen=True)
+class ArtifactRef:
+    """Pointer to an off-context file or blob kept out of the LLM prompt."""
+
+    name: str
+    path: str
+    mime_type: str = "application/json"
+    size_bytes: int = 0
+    summary: str = ""
+    schema: list[str] = field(default_factory=list)
+    preview: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "name": self.name,
+            "path": self.path,
+            "mime_type": self.mime_type,
+            "size_bytes": self.size_bytes,
+        }
+        if self.summary:
+            out["summary"] = self.summary
+        if self.schema:
+            out["schema"] = list(self.schema)
+        if self.preview:
+            out["preview"] = self.preview
+        return out
+
+
+@dataclass(frozen=True)
+class ControlSignal:
+    """Control-flow hint for the hosting agent loop."""
+
+    type: Literal["skip_summarization", "approval_required", "goto"]
+    payload: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"type": self.type, "payload": dict(self.payload)}
+
+
+@dataclass
+class ExecutionEnvelope:
+    """Structured callback returned from an agent script run to the host loop."""
+
+    llm_content: Any = None
+    artifacts: list[ArtifactRef] = field(default_factory=list)
+    state_updates: dict[str, Any] = field(default_factory=dict)
+    trace: list[ToolCallRecord] = field(default_factory=list)
+    control: ControlSignal | None = None
+    stdout: str = ""
+    stderr: str = ""
+    ok: bool = True
+
+    def to_llm_dict(self) -> dict[str, Any]:
+        """Compact dict safe to place inside a ``ToolMessage.content``."""
+        payload: dict[str, Any] = {"ok": self.ok}
+        if self.llm_content is not None:
+            payload["result"] = self.llm_content
+        if self.artifacts:
+            payload["artifacts"] = [a.to_dict() for a in self.artifacts]
+        if self.stdout:
+            payload["stdout"] = self.stdout
+        if self.stderr:
+            payload["stderr"] = self.stderr
+        if self.trace:
+            payload["tool_calls"] = len(self.trace)
+            failed = [r for r in self.trace if not r.ok]
+            if failed:
+                payload["failed_calls"] = [
+                    {"server": r.server, "tool": r.tool, "error": r.error} for r in failed
+                ]
+        if self.control is not None:
+            payload["control"] = self.control.to_dict()
+        return payload
+
+    def to_llm_text(self) -> str:
+        return json.dumps(self.to_llm_dict(), default=str, ensure_ascii=False, indent=2)
+
+
+class ContextBudgetGuard:
+    """Prevents context rot by auto-evicting oversized outputs to a scratch file.
+
+    Any serialized ``llm_content`` or ``stdout`` larger than ``max_chars`` is
+    written to ``scratch_dir`` and replaced with a bounded preview plus an
+    :class:`ArtifactRef` pointing to the full file.
+    """
+
+    def __init__(
+        self,
+        *,
+        scratch_dir: str | Path,
+        max_chars: int = 16_000,
+        preview_chars: int = 800,
+    ) -> None:
+        self.scratch_dir = Path(scratch_dir)
+        self.max_chars = max_chars
+        self.preview_chars = preview_chars
+
+    def apply(self, envelope: ExecutionEnvelope, *, run_id: str | None = None) -> ExecutionEnvelope:
+        rid = run_id or uuid.uuid4().hex[:10]
+        artifacts = list(envelope.artifacts)
+        llm_content = envelope.llm_content
+        stdout = envelope.stdout
+
+        if llm_content is not None:
+            serialized = (
+                llm_content
+                if isinstance(llm_content, str)
+                else json.dumps(llm_content, default=str, ensure_ascii=False, indent=2)
+            )
+            if len(serialized) > self.max_chars:
+                ext = "txt" if isinstance(llm_content, str) else "json"
+                mime = "text/plain" if isinstance(llm_content, str) else "application/json"
+                out_path = self._evict(f"{rid}_result.{ext}", serialized)
+                preview = self._preview(serialized)
+                artifacts.append(
+                    ArtifactRef(
+                        name=f"evicted_result_{rid}",
+                        path=str(out_path),
+                        mime_type=mime,
+                        size_bytes=out_path.stat().st_size,
+                        summary=(
+                            f"Result exceeded {self.max_chars} chars ({len(serialized)} chars) "
+                            "and was offloaded to disk."
+                        ),
+                        preview=preview,
+                    )
+                )
+                llm_content = {
+                    "evicted": True,
+                    "path": str(out_path),
+                    "total_chars": len(serialized),
+                    "preview": preview,
+                }
+
+        if len(stdout) > self.max_chars:
+            out_path = self._evict(f"{rid}_stdout.log", stdout)
+            preview = self._preview(stdout)
+            artifacts.append(
+                ArtifactRef(
+                    name=f"evicted_stdout_{rid}",
+                    path=str(out_path),
+                    mime_type="text/plain",
+                    size_bytes=out_path.stat().st_size,
+                    summary=f"stdout exceeded {self.max_chars} chars and was offloaded to disk.",
+                    preview=preview,
+                )
+            )
+            stdout = f"[evicted {len(stdout)} chars -> {out_path}]\n{preview}"
+
+        return ExecutionEnvelope(
+            llm_content=llm_content,
+            artifacts=artifacts,
+            state_updates=dict(envelope.state_updates),
+            trace=list(envelope.trace),
+            control=envelope.control,
+            stdout=stdout,
+            stderr=envelope.stderr,
+            ok=envelope.ok,
+        )
+
+    def _evict(self, filename: str, text: str) -> Path:
+        self.scratch_dir.mkdir(parents=True, exist_ok=True)
+        path = self.scratch_dir / filename
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def _preview(self, text: str) -> str:
+        if len(text) <= self.preview_chars:
+            return text
+        half = self.preview_chars // 2
+        omitted = len(text) - self.preview_chars
+        return f"{text[:half]}\n... [{omitted} chars omitted] ...\n{text[-half:]}"

@@ -1,0 +1,258 @@
+"""Composable middleware wrapped around every tool call.
+
+A middleware is any async callable ``(request, call_next) -> ToolResult``.
+Middlewares compose like an onion: the first one in the chain is the
+outermost. They run on the registry's private event loop.
+
+Write your own in a few lines::
+
+    class Audit(Middleware):
+        async def __call__(self, req, call_next):
+            print("calling", req.server, req.tool)
+            return await call_next(req)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import time
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, Protocol, runtime_checkable
+
+from mcp_code.errors import PolicyViolation
+from mcp_code.types import CallRequest, ToolCallRecord, ToolResult
+
+__all__ = [
+    "CallNext",
+    "DryRun",
+    "FileSink",
+    "Middleware",
+    "PolicyGate",
+    "Retry",
+    "Trace",
+    "Transform",
+    "build_chain",
+]
+
+CallNext = Callable[[CallRequest], Awaitable[ToolResult]]
+
+
+@runtime_checkable
+class Middleware(Protocol):
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult: ...
+
+
+def build_chain(middlewares: Sequence[Middleware], terminal: CallNext) -> CallNext:
+    """Fold ``middlewares`` around ``terminal`` (first middleware = outermost)."""
+    handler = terminal
+    for mw in reversed(middlewares):
+
+        def _bind(m: Middleware, nxt: CallNext) -> CallNext:
+            async def _call(req: CallRequest) -> ToolResult:
+                return await m(req, nxt)
+
+            return _call
+
+        handler = _bind(mw, handler)
+    return handler
+
+
+# --------------------------------------------------------------------------- built-ins
+@dataclass(frozen=True)
+class Retry:
+    """Retry failed calls with exponential backoff."""
+
+    attempts: int = 3
+    backoff: float = 0.5
+    max_backoff: float = 10.0
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        delay = self.backoff
+        result = await call_next(request)
+        for attempt in range(1, max(self.attempts, 1)):
+            if result.ok:
+                break
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, self.max_backoff)
+            result = (await call_next(request)).with_meta(attempt=attempt + 1)
+        return result
+
+
+_Format = Literal["json", "jsonl", "text"]
+
+
+@dataclass(frozen=True)
+class FileSink:
+    """Write the result's data to a file and record the path in ``result.meta["path"]``.
+
+    The file is written only for successful calls. ``format``:
+
+    * ``"json"``  - ``json.dump(data)`` (pretty-printed)
+    * ``"jsonl"`` - one JSON document per line; lists are expanded, appends when
+      ``append=True`` (great for scrape/batch loops)
+    * ``"text"``  - the raw text content
+    """
+
+    path: str | Path
+    format: _Format = "json"
+    append: bool = False
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        result = await call_next(request)
+        if not result.ok:
+            return result
+        path = Path(self.path)
+        await asyncio.to_thread(self._write, path, result)
+        return result.with_meta(path=str(path))
+
+    def _write(self, path: Path, result: ToolResult) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if self.format == "text":
+            content = result.text if result.text else _dumps(result.data)
+            mode = "a" if self.append else "w"
+            with path.open(mode, encoding="utf-8") as f:
+                f.write(content if not self.append else content + "\n")
+        elif self.format == "jsonl":
+            rows: Iterable[Any] = result.data if isinstance(result.data, list) else [result.data]
+            with path.open("a" if self.append else "w", encoding="utf-8") as f:
+                for row in rows:
+                    f.write(json.dumps(row, default=str, ensure_ascii=False) + "\n")
+        else:
+            path.write_text(_dumps(result.data, indent=2), encoding="utf-8")
+
+
+def _dumps(data: Any, indent: int | None = None) -> str:
+    if isinstance(data, str):
+        return data
+    return json.dumps(data, default=str, ensure_ascii=False, indent=indent)
+
+
+@dataclass(frozen=True)
+class Transform:
+    """Post-process successful results: ``result.data = fn(result.data)``.
+
+    ``fn`` may be sync or async.
+    """
+
+    fn: Callable[[Any], Any]
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        result = await call_next(request)
+        if not result.ok:
+            return result
+        value = self.fn(result.data)
+        if inspect.isawaitable(value):
+            value = await value
+        return result.with_data(value)
+
+
+@dataclass
+class Trace:
+    """Record every call (arguments, outcome, duration) into ``records``."""
+
+    records: list[ToolCallRecord] = field(default_factory=list)
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        start = time.perf_counter()
+        result = await call_next(request)
+        self.records.append(
+            ToolCallRecord(
+                server=request.server,
+                tool=request.tool,
+                arguments=dict(request.arguments),
+                ok=result.ok,
+                duration_ms=(time.perf_counter() - start) * 1000,
+                error=result.error,
+                dry_run=bool(result.meta.get("dry_run")),
+            )
+        )
+        return result
+
+
+@dataclass(frozen=True)
+class DryRun:
+    """Do not execute; return a preview of the call that *would* happen.
+
+    With ``mutating_only=True`` (default), tools annotated ``readOnlyHint=True``
+    still execute so scripts can read real data while writes are only previewed.
+    """
+
+    mutating_only: bool = True
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        spec = request.spec
+        if self.mutating_only and spec is not None and spec.read_only:
+            return await call_next(request)
+        return ToolResult(
+            server=request.server,
+            tool=request.tool,
+            ok=True,
+            data={"dry_run": True, "tool": request.tool, "arguments": dict(request.arguments)},
+            meta={"dry_run": True},
+        )
+
+
+class PolicyGate:
+    """Guard rails for agent-written loops.
+
+    * ``max_calls`` - total calls allowed through this gate.
+    * ``max_writes`` - calls to tools *not* annotated ``readOnlyHint=True``.
+    * ``allow_destructive`` - when False, tools annotated ``destructiveHint=True``
+      are blocked.
+    * ``allow`` / ``deny`` - explicit tool-name allow/deny lists.
+
+    Violations raise :class:`~mcp_code.errors.PolicyViolation` (``on_violation="raise"``)
+    or return a failed result (``"fail"``).
+    """
+
+    def __init__(
+        self,
+        *,
+        max_calls: int | None = None,
+        max_writes: int | None = None,
+        allow_destructive: bool = True,
+        allow: Iterable[str] | None = None,
+        deny: Iterable[str] | None = None,
+        on_violation: Literal["raise", "fail"] = "raise",
+    ) -> None:
+        self.max_calls = max_calls
+        self.max_writes = max_writes
+        self.allow_destructive = allow_destructive
+        self.allow = set(allow) if allow is not None else None
+        self.deny = set(deny or ())
+        self.on_violation = on_violation
+        self.calls = 0
+        self.writes = 0
+        self._lock = asyncio.Lock()
+
+    def _check(self, request: CallRequest) -> str | None:
+        spec = request.spec
+        if request.tool in self.deny:
+            return f"tool {request.tool!r} is denied by policy"
+        if self.allow is not None and request.tool not in self.allow:
+            return f"tool {request.tool!r} is not in the allow-list"
+        if not self.allow_destructive and spec is not None and spec.destructive:
+            return f"tool {request.tool!r} is destructive and destructive tools are disabled"
+        if self.max_calls is not None and self.calls >= self.max_calls:
+            return f"call budget exhausted ({self.max_calls} calls)"
+        is_write = not (spec is not None and spec.read_only)
+        if is_write and self.max_writes is not None and self.writes >= self.max_writes:
+            return f"write budget exhausted ({self.max_writes} non-read-only calls)"
+        return None
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        async with self._lock:
+            reason = self._check(request)
+            if reason is None:
+                self.calls += 1
+                if not (request.spec is not None and request.spec.read_only):
+                    self.writes += 1
+        if reason is not None:
+            if self.on_violation == "raise":
+                raise PolicyViolation(f"{request.server}.{request.tool}: {reason}")
+            return ToolResult.failure(request.server, request.tool, f"PolicyViolation: {reason}")
+        return await call_next(request)

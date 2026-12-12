@@ -1,0 +1,148 @@
+"""Script-side ``AgentContext`` for controlling what returns to the LLM loop."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
+
+from mcp_code.envelope import ArtifactRef, ControlSignal, ExecutionEnvelope
+
+__all__ = ["AgentContext", "ENV_RESULT_FILE"]
+
+ENV_RESULT_FILE = "MCP_CODE_RESULT_FILE"
+
+
+def _inspect_file(path: Path, max_preview: int = 400) -> tuple[int, list[str], str]:
+    """Return ``(size_bytes, top_level_keys, short_preview)`` for an artifact file."""
+    if not path.exists():
+        return 0, [], ""
+    size = path.stat().st_size
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")[: max_preview * 4]
+    except OSError:
+        return size, [], ""
+
+    schema: list[str] = []
+    stripped = raw.strip()
+    if stripped:
+        first_line = stripped.splitlines()[0]
+        for candidate in (stripped, first_line):
+            try:
+                parsed = json.loads(candidate)
+            except ValueError:
+                continue
+            if isinstance(parsed, dict):
+                schema = list(parsed.keys())[:16]
+                break
+            if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+                schema = list(parsed[0].keys())[:16]
+                break
+
+    preview = raw[:max_preview] + ("..." if len(raw) > max_preview else "")
+    return size, schema, preview
+
+
+class AgentContext:
+    """Explicit result & artifact channel used inside agent-written scripts.
+
+    Usage::
+
+        ctx = AgentContext.current()
+        path = caller.save_to_file("/scratch/issues.json")("jira_search", {"jql": "..."})
+        ctx.register_artifact("issues", path, summary="Sprint 14 Jira issues")
+        ctx.return_result({"status": "saved", "path": path})
+
+    When ``MCP_CODE_RESULT_FILE`` is set by a host runner, every update is
+    persisted to that side-channel file so the harness receives a clean
+    :class:`~mcp_code.envelope.ExecutionEnvelope` separate from ``stdout``.
+    """
+
+    _active: AgentContext | None = None
+
+    def __init__(self, result_file: str | Path | None = None) -> None:
+        env_path = os.environ.get(ENV_RESULT_FILE)
+        resolved = result_file if result_file is not None else env_path
+        self._result_file: Path | None = Path(resolved) if resolved else None
+        self._envelope = ExecutionEnvelope()
+
+    @classmethod
+    def current(cls) -> AgentContext:
+        if cls._active is None:
+            cls._active = cls()
+        return cls._active
+
+    @classmethod
+    def reset(cls) -> None:
+        cls._active = None
+
+    def return_result(self, value: Any) -> Any:
+        """Set the concise final result that goes back into the LLM context."""
+        self._envelope.llm_content = value
+        self.flush()
+        return value
+
+    def register_artifact(
+        self,
+        name: str,
+        path: str | Path,
+        *,
+        summary: str = "",
+        mime_type: str = "application/json",
+    ) -> ArtifactRef:
+        """Register an off-context file so the LLM gets a pointer + schema preview."""
+        p = Path(path)
+        size, schema, preview = _inspect_file(p)
+        ref = ArtifactRef(
+            name=name,
+            path=str(p),
+            mime_type=mime_type,
+            size_bytes=size,
+            summary=summary,
+            schema=schema,
+            preview=preview,
+        )
+        self._envelope.artifacts.append(ref)
+        self.flush()
+        return ref
+
+    def set_state(self, key: str, value: Any) -> None:
+        """Emit a cross-turn state update (LangGraph state / Google ADK session.state)."""
+        self._envelope.state_updates[key] = value
+        self.flush()
+
+    def update_state(self, updates: Mapping[str, Any]) -> None:
+        self._envelope.state_updates.update(updates)
+        self.flush()
+
+    def set_control(
+        self,
+        kind: Literal["skip_summarization", "approval_required", "goto"],
+        **payload: Any,
+    ) -> None:
+        """Emit a control-flow signal for the host agent loop."""
+        self._envelope.control = ControlSignal(type=kind, payload=dict(payload))
+        self.flush()
+
+    @property
+    def envelope(self) -> ExecutionEnvelope:
+        return self._envelope
+
+    def flush(self) -> None:
+        """Persist the current envelope to the side-channel file (if configured)."""
+        if self._result_file is None:
+            return
+        self._result_file.parent.mkdir(parents=True, exist_ok=True)
+        data = {
+            "ok": self._envelope.ok,
+            "llm_content": self._envelope.llm_content,
+            "artifacts": [a.to_dict() for a in self._envelope.artifacts],
+            "state_updates": self._envelope.state_updates,
+            "control": self._envelope.control.to_dict() if self._envelope.control else None,
+        }
+        self._result_file.write_text(
+            json.dumps(data, default=str, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
