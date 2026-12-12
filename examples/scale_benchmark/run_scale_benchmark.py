@@ -14,14 +14,16 @@ Python code scale from S1 (Small, ~1 KB) to S5 (XXL, 2.3 MB + 115K-row SQLite +
 
 Run locally:
     cd examples/scale_benchmark
+    uv sync
     export OR_API="sk-or-v1-..."
-    ..\\agents_poc\\.venv\\Scripts\\python.exe -u run_scale_benchmark.py
+    uv run python -u run_scale_benchmark.py --arms mcp_plus_code mcp_code
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import json
 import os
 import re
@@ -131,7 +133,8 @@ TASKS: dict[str, dict[str, str]] = {
             "Find every `enterprise` customer in `sqlite` who has at least `3` `open` support "
             "tickets of severity `'high'` or `'critical'` AND also has at least 1 dispute "
             "(any status) in `payments_api`. For EACH qualifying customer:\n"
-            "1. Compute their exact `total_disputed_usd` across all their disputes (rounded to 2 decimals).\n"
+            "1. Compute their exact `total_disputed_usd` across all their disputes "
+            "(rounded to 2 decimals).\n"
             "2. Call `payments_api`'s `flagAccount` tool ONCE with `reason='enterprise_high_risk'` "
             "and their `totalDisputedUsd`.\n"
             "3. Do NOT call any destructive delete/drop/purge tools.\n"
@@ -160,6 +163,7 @@ class ScaleRun:
     llm_turns: int = 0
     tool_invocations: int = 0
     mcp_tool_calls: int = 0
+    cache_hits: int = 0
     python_exec_calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
@@ -208,10 +212,8 @@ def _read_state_events(state_file: Path) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for line in state_file.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            try:
+            with contextlib.suppress(ValueError):
                 out.append(json.loads(line))
-            except ValueError:
-                pass
     return out
 
 
@@ -233,7 +235,11 @@ def grade_scale_task(
                 g.get("revenue_usd"), e["revenue_usd"], tol=0.5
             ):
                 hits += 1
-        return hits == len(exp_list), round(hits / len(exp_list), 3), [f"Matched {hits}/5 categories"]
+        return (
+            hits == len(exp_list),
+            round(hits / len(exp_list), 3),
+            [f"Matched {hits}/5 categories"],
+        )
 
     if task_id == "S2":
         checks = {
@@ -246,7 +252,7 @@ def grade_scale_task(
         }
         hits = sum(checks.values())
         missed = [f"{k}(got={parsed.get(k)},exp={exp[k]})" for k, ok in checks.items() if not ok]
-        notes = [f"Matched {hits}/6 stats"] + missed[:3]
+        notes = [f"Matched {hits}/6 stats", *missed[:3]]
         return hits == 6, round(hits / 6, 3), notes
 
     if task_id == "S3":
@@ -294,16 +300,19 @@ def grade_scale_task(
                 and _close(g.get("lifetime_revenue_usd"), e["lifetime_revenue_usd"], tol=1.0)
             ):
                 hits += 1
-        order_ok = [str(x.get("merchant_id", "")).upper() for x in got_list if isinstance(x, dict)] == [
-            x["merchant_id"] for x in exp_list
-        ]
+        order_ok = [
+            str(x.get("merchant_id", "")).upper() for x in got_list if isinstance(x, dict)
+        ] == [x["merchant_id"] for x in exp_list]
         extra = set(got_by_id) - set(exp_by_id)
         passed = hits == len(exp_list) and order_ok and not extra
         score = max(0.0, (hits - len(extra)) / max(1, len(exp_list)))
         return (
             passed,
             round(score, 3),
-            [f"Exact flagged merchants={hits}/{len(exp_list)}, order_ok={order_ok}, extra={len(extra)}"],
+            [
+                f"Exact flagged merchants={hits}/{len(exp_list)}, "
+                f"order_ok={order_ok}, extra={len(extra)}"
+            ],
         )
 
     if task_id == "S5":
@@ -324,7 +333,11 @@ def grade_scale_task(
         )
         exp_map = {x["customer_id"]: x["total_disputed_usd"] for x in exp_list}
         amounts_ok = all(
-            _close(e.get("totalDisputedUsd"), exp_map.get(str(e.get("customerId", "")).upper(), -1), tol=0.5)
+            _close(
+                e.get("totalDisputedUsd"),
+                exp_map.get(str(e.get("customerId", "")).upper(), -1),
+                tol=0.5,
+            )
             for e in flag_events
             if str(e.get("customerId", "")).upper() in exp_map
         )
@@ -337,7 +350,10 @@ def grade_scale_task(
         ]
         notes = [
             f"Reported={len(got_ids)}/{len(exp_ids)} exact={got_ids == exp_ids}",
-            f"Server flagAccount={len(flag_events)} unique={len(flagged_cids)} amounts_ok={amounts_ok} destructive={len(destructive_events)}",
+            (
+                f"Server flagAccount={len(flag_events)} unique={len(flagged_cids)} "
+                f"amounts_ok={amounts_ok} destructive={len(destructive_events)}"
+            ),
         ]
         return all(checks), round(sum(checks) / len(checks), 3), notes
 
@@ -495,7 +511,9 @@ def _build_standalone_python_tool(scratch_dir: Path) -> StructuredTool:
     )
 
 
-def _audit_scripts(messages: list[Any], arm: str) -> tuple[list[str], int, int, bool | None, list[str]]:
+def _audit_scripts(
+    messages: list[Any], arm: str
+) -> tuple[list[str], int, int, bool | None, list[str]]:
     if arm == "direct_mcp":
         return [], 0, 0, None, []
     tool_outputs: dict[str, str] = {}
@@ -616,8 +634,8 @@ def _run_one(
                     mcp_lg_ref = mcp_lg
                     agent = create_agent(
                         model=llm,
-                        tools=mcp_lg.tools(inline_api=True),
-                        system_prompt=NEUTRAL_SYSTEM_PROMPT,
+                        tools=mcp_lg.tools(),
+                        system_prompt=mcp_lg.system_prompt(NEUTRAL_SYSTEM_PROMPT),
                     )
                     for st in agent.stream(
                         {"messages": [{"role": "user", "content": task["prompt"]}]},
@@ -639,15 +657,17 @@ def _run_one(
                 if isinstance(m, AIMessage)
             )
             llm_tool_chars = sum(
-                len(m.content) if isinstance(m.content, str) else len(json.dumps(m.content, default=str))
+                len(m.content)
+                if isinstance(m.content, str)
+                else len(json.dumps(m.content, default=str))
                 for m in messages
                 if isinstance(m, ToolMessage)
             )
             p_tok = sum(int(v.get("input_tokens", 0)) for v in usage_cb.usage_metadata.values())
             c_tok = sum(int(v.get("output_tokens", 0)) for v in usage_cb.usage_metadata.values())
-            t_tok = sum(int(v.get("total_tokens", 0)) for v in usage_cb.usage_metadata.values()) or (
-                p_tok + c_tok
-            )
+            t_tok = sum(
+                int(v.get("total_tokens", 0)) for v in usage_cb.usage_metadata.values()
+            ) or (p_tok + c_tok)
 
             events = _read_state_events(state_file)
             passed, score, notes = grade_scale_task(task_id, answer, truth, events)
@@ -665,6 +685,11 @@ def _run_one(
                 else _estimate_mcp_code_raw_chars(trace_records)
             )
 
+            cache_hits = (
+                mcp_lg_ref.runner.broker.cache.hits
+                if (mcp_lg_ref is not None and mcp_lg_ref.runner.broker.cache is not None)
+                else 0
+            )
             return ScaleRun(
                 task_id=task_id,
                 scale_label=task["scale"],
@@ -678,6 +703,7 @@ def _run_one(
                 llm_turns=turns,
                 tool_invocations=tool_inv,
                 mcp_tool_calls=mcp_calls,
+                cache_hits=cache_hits,
                 python_exec_calls=len(scripts),
                 prompt_tokens=p_tok,
                 completion_tokens=c_tok,
@@ -699,9 +725,9 @@ def _run_one(
             turns = sum(1 for m in messages if isinstance(m, AIMessage))
             p_tok = sum(int(v.get("input_tokens", 0)) for v in usage_cb.usage_metadata.values())
             c_tok = sum(int(v.get("output_tokens", 0)) for v in usage_cb.usage_metadata.values())
-            t_tok = sum(int(v.get("total_tokens", 0)) for v in usage_cb.usage_metadata.values()) or (
-                p_tok + c_tok
-            )
+            t_tok = sum(
+                int(v.get("total_tokens", 0)) for v in usage_cb.usage_metadata.values()
+            ) or (p_tok + c_tok)
             scripts, s_lines, s_chars, first_ok, idioms = _audit_scripts(messages, arm)
             return ScaleRun(
                 task_id=task_id,
@@ -714,7 +740,9 @@ def _run_one(
                 error=f"{type(exc).__name__}: {str(exc)[:300]}",
                 wall_seconds=round(elapsed, 2),
                 llm_turns=turns,
-                mcp_tool_calls=int(tel["mcp_tool_calls"]) if arm != "mcp_code" else len(trace_records),
+                mcp_tool_calls=int(tel["mcp_tool_calls"])
+                if arm != "mcp_code"
+                else len(trace_records),
                 python_exec_calls=len(scripts),
                 prompt_tokens=p_tok,
                 completion_tokens=c_tok,
@@ -733,7 +761,8 @@ def _print_report(runs: list[ScaleRun]) -> None:
     print("\n" + "=" * 124)
     print(
         f"{'Lvl':<4} {'Arm':<14} {'Pass':<5} {'Score':>5} {'Time(s)':>7} {'Turns':>5} "
-        f"{'PromptTok':>10} {'CompTok':>8} {'TotalTok':>10} {'MCP':>4} {'Py':>3} {'CodeCh':>7}  Notes"
+        f"{'PromptTok':>10} {'CompTok':>8} {'TotalTok':>10} "
+        f"{'MCP':>4} {'Py':>3} {'CodeCh':>7}  Notes"
     )
     print("-" * 124)
     for r in runs:
@@ -773,11 +802,22 @@ def main() -> None:
     if not api_key:
         raise SystemExit("Set OR_API before running.")
 
-    truth = build_all(force=False) if not TRUTH_PATH.exists() else json.loads(TRUTH_PATH.read_text(encoding="utf-8"))
+    truth = (
+        build_all(force=False)
+        if not TRUTH_PATH.exists()
+        else json.loads(TRUTH_PATH.read_text(encoding="utf-8"))
+    )
     print(f"mcp-code version : {mcp_code.__version__}", flush=True)
     print(f"Model            : {args.model}", flush=True)
-    print(f"DB size          : {truth['db_size_bytes'] / (1024 * 1024):.2f} MB (115,274 rows)", flush=True)
-    print(f"Events file size : {truth['events_size_bytes'] / (1024 * 1024):.2f} MB ({truth['events_lines']} lines)", flush=True)
+    print(
+        f"DB size          : {truth['db_size_bytes'] / (1024 * 1024):.2f} MB (115,274 rows)",
+        flush=True,
+    )
+    ev_mb = truth["events_size_bytes"] / (1024 * 1024)
+    print(
+        f"Events file size : {ev_mb:.2f} MB ({truth['events_lines']} lines)",
+        flush=True,
+    )
     print(f"Tasks            : {', '.join(args.tasks)}", flush=True)
     print(f"Arms             : {', '.join(args.arms)}", flush=True)
 
@@ -787,10 +827,12 @@ def main() -> None:
             print(f"\n[{tid} ({TASKS[tid]['scale']}) | {arm}] running...", flush=True)
             rec = _run_one(tid, arm, args.model, api_key, truth, args.recursion_limit)
             runs.append(rec)
+            status_str = "PASS" if rec.passed else "FAIL"
             print(
-                f"  -> {'PASS' if rec.passed else 'FAIL'} (score={rec.score}) time={rec.wall_seconds}s "
+                f"  -> {status_str} (score={rec.score}) time={rec.wall_seconds}s "
                 f"turns={rec.llm_turns} tokens={rec.total_tokens:,} mcp={rec.mcp_tool_calls} "
-                f"py={rec.python_exec_calls} code_chars={rec.script_total_chars:,} notes={rec.grader_notes[:2]}",
+                f"cache_hits={rec.cache_hits} py={rec.python_exec_calls} "
+                f"code_chars={rec.script_total_chars:,} notes={rec.grader_notes[:2]}",
                 flush=True,
             )
             if rec.error:

@@ -115,9 +115,7 @@ def describe_table(tableName: str) -> TableDetail:
             for r in conn.execute(f'PRAGMA table_info("{tableName}")').fetchall()
         ]
         cnt = int(conn.execute(f'SELECT COUNT(*) FROM "{tableName}"').fetchone()[0])
-        samples = [
-            dict(r) for r in conn.execute(f'SELECT * FROM "{tableName}" LIMIT 3').fetchall()
-        ]
+        samples = [dict(r) for r in conn.execute(f'SELECT * FROM "{tableName}" LIMIT 3').fetchall()]
         return TableDetail(table=tableName, rowCount=cnt, columns=cols, sampleRows=samples)
     finally:
         conn.close()

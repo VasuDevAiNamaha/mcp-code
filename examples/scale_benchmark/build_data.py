@@ -212,7 +212,9 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
         cid = f"CUST-{rng.randint(1, 10_000):05d}"
         oid = f"ORD-{rng.randint(1, 80_000):06d}"
         created = (start_2026 + timedelta(days=rng.randint(0, 344))).isoformat()
-        sev = rng.choices(["low", "medium", "high", "critical"], weights=[0.45, 0.32, 0.16, 0.07], k=1)[0]
+        sev = rng.choices(
+            ["low", "medium", "high", "critical"], weights=[0.45, 0.32, 0.16, 0.07], k=1
+        )[0]
         st = rng.choices(["closed", "open"], weights=[0.78, 0.22], k=1)[0]
         cat = rng.choice(TICKET_CATEGORIES)
         ticket_rows.append((tid, cid, oid, created, sev, st, cat))
@@ -274,7 +276,9 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
         d_idx += 1
 
     for oid, cid, mid, amt, odate in selected_disputes:
-        st = rng.choices(["open", "under_review", "won", "lost"], weights=[0.42, 0.33, 0.15, 0.10], k=1)[0]
+        st = rng.choices(
+            ["open", "under_review", "won", "lost"], weights=[0.42, 0.33, 0.15, 0.10], k=1
+        )[0]
         disputes.append(
             {
                 "disputeId": f"DSP-{d_idx:05d}",
@@ -329,21 +333,37 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
     # 7. Datasette-compatible metadata.json for `panasenco/mcp-sqlite`
     metadata = {
         "title": "Acme Commerce Warehouse",
-        "description": "115,250-row relational SQLite database (customers, merchants, orders, support_tickets).",
+        "description": (
+            "115,250-row relational SQLite database "
+            "(customers, merchants, orders, support_tickets)."
+        ),
         "databases": {
             "commerce": {
                 "tables": {
                     "customers": {
-                        "description": "10,000 customer accounts with region (us-east, us-west, eu-west, eu-central, apac) and tier (free, pro, enterprise)."
+                        "description": (
+                            "10,000 customer accounts with region "
+                            "(us-east, us-west, eu-west, eu-central, apac) "
+                            "and tier (free, pro, enterprise)."
+                        )
                     },
                     "merchants": {
-                        "description": "250 merchants with category, country, and risk_tier (low, medium, high)."
+                        "description": (
+                            "250 merchants with category, country, "
+                            "and risk_tier (low, medium, high)."
+                        )
                     },
                     "orders": {
-                        "description": "80,000 orders across 2026 with amount_usd, fulfillment_hours, status (completed, refunded, disputed, pending), and payment_method."
+                        "description": (
+                            "80,000 orders across 2026 with amount_usd, fulfillment_hours, "
+                            "status (completed, refunded, disputed, pending), and payment_method."
+                        )
                     },
                     "support_tickets": {
-                        "description": "25,000+ customer support tickets with severity (low, medium, high, critical) and status (open, closed)."
+                        "description": (
+                            "25,000+ customer support tickets with severity "
+                            "(low, medium, high, critical) and status (open, closed)."
+                        )
                     },
                 }
             }
@@ -368,7 +388,7 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
     ).fetchall()
     s1_truth = [{"category": r[0], "revenue_usd": round(float(r[1]), 2)} for r in s1_rows]
 
-    # S2: Enterprise completed orders in Nov 2026 — exact p50/p95/p99 fulfillment_hours, stddev(amount), Pearson r
+    # S2: Enterprise completed orders in Nov 2026 (p50/p95/p99, stddev, Pearson r)
     s2_rows = cur.execute(
         """
         SELECT o.amount_usd, o.fulfillment_hours
@@ -412,12 +432,10 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
     s3_truth = {
         "active_dispute_count": len(active_disputes),
         "disputed_usd_by_region": {k: round(v, 2) for k, v in sorted(region_totals.items())},
-        "top_merchants": [
-            {"merchant_id": m, "disputed_usd": round(v, 2)} for m, v in top3_merch
-        ],
+        "top_merchants": [{"merchant_id": m, "disputed_usd": round(v, 2)} for m, v in top3_merch],
     }
 
-    # S4: 1.5 MB gateway event stream -> merchants with >=30 events & error_rate > 15% joined with SQLite
+    # S4: Gateway event stream -> merchants with >=30 events & error_rate > 15% + SQLite
     s4_flagged: list[dict[str, Any]] = []
     for mid, tot in merch_event_tot.items():
         if tot < 30:
@@ -465,7 +483,11 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
         """
     ).fetchall()
     s5_flagged = [
-        {"customer_id": r[0], "open_high_tickets": int(r[1]), "total_disputed_usd": round(disputes_by_cid[r[0]], 2)}
+        {
+            "customer_id": r[0],
+            "open_high_tickets": int(r[1]),
+            "total_disputed_usd": round(disputes_by_cid[r[0]], 2),
+        }
         for r in s5_rows
         if r[0] in disputes_by_cid
     ]
@@ -491,7 +513,8 @@ def build_all(*, force: bool = False) -> dict[str, Any]:
 if __name__ == "__main__":
     t = build_all(force=True)
     print(f"Built commerce.sqlite : {t['db_size_bytes'] / (1024 * 1024):.2f} MB")
-    print(f"Built gateway events  : {t['events_size_bytes'] / (1024 * 1024):.2f} MB ({t['events_lines']} lines)")
+    ev_mb = t["events_size_bytes"] / (1024 * 1024)
+    print(f"Built gateway events  : {ev_mb:.2f} MB ({t['events_lines']} lines)")
     print(f"S2 rows               : {t['S2']['count']} enterprise Nov orders")
     print(f"S3 active disputes    : {t['S3']['active_dispute_count']} / {t['disputes_count']}")
     print(f"S4 flagged merchants  : {len(t['S4']['flagged_merchants'])}")

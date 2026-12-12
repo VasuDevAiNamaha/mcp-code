@@ -80,7 +80,8 @@ class FlagResult(BaseModel):
     description=(
         "List chargeback disputes with optional status filter (open, under_review, won, lost) "
         "and cursor pagination (max 25 per page). Returns {disputes, nextCursor, total}. "
-        "Each dispute has: disputeId, orderId, customerId, merchantId, amountUsd, status, reason, openedDate."
+        "Each dispute has: disputeId, orderId, customerId, merchantId, "
+        "amountUsd, status, reason, openedDate."
     ),
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
 )
