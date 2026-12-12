@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Reproducible A/B agent benchmark comparing Direct MCP tools vs. mcp-code on public remote MCP servers."
 requires-python = ">=3.11"
 dependencies = [
-    "mcp-code[langgraph,deepagents]>=0.1.1",
+    "mcp-code[langgraph,deepagents]>=0.1.2",
     "langchain>=1.0",
     "langchain-openai>=1.0",
 ]

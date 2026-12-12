@@ -281,6 +281,25 @@ If an agent script prints an oversized payload directly to `stdout`, `ContextBud
 
 ---
 
+## Benchmarks: Direct MCP vs. `mcp-code`
+
+Measured live against the public remote **[DeepWiki MCP](https://mcp.deepwiki.com/mcp)** server using `langchain.agents.create_agent` (`openai/gpt-4.1-mini`, `mcp-code==0.1.2` from PyPI):
+
+| Workload | Mode | Latency | Turns | Prompt Tokens | Total Tokens | Raw MCP -> LLM Chars | Accuracy |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: |
+| **1-Call Q&A (~2.8 KB)** | Direct MCP | 16.13s | 2 | 1,109 | **1,280** | 2,838 -> 2,838 | PASS |
+| **1-Call Q&A (~2.8 KB)** | **`mcp-code`** | **15.88s** | **2** | 2,666 | 2,874 | -> 744 | **PASS** |
+| **4-Repo Audit + Follow-Up** | Direct MCP | 16.41s | 2 | 3,783 | 4,870 | 9,039 -> 9,039 | FAIL (0/8) |
+| **4-Repo Audit + Follow-Up** | **`mcp-code`** | **23.03s** | **2** | **3,541** | **4,309** | **9,039 -> 954 (-89.4%)** | **PASS (8/8)** |
+| **482 KB Full Wiki Analysis** | Direct MCP | 4.26s | — | **123,478** *(overflow)* | **123,478+** | 482,117 -> crash | FAIL |
+| **482 KB Full Wiki Analysis** | **`mcp-code`** | **21.34s** | **2** | **3,552** | **4,309** | **482,117 -> 1,518 (-99.7%)** | **PASS (6/6)** |
+
+- **97.1% fewer prompt tokens (34.8× reduction)** on large payloads (482 KB wiki) where Direct MCP overflows context limits.
+- **100% deterministic accuracy** (8/8 and 6/6) vs. LLM counting errors (0/8) on multi-repo analytics.
+- See the full [**Benchmarks & Evaluation Guide**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) (including DeepAgents results and trade-offs) or reproduce locally in [`examples/agents_poc/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/agents_poc).
+
+---
+
 ## Documentation
 
 Full guides, configuration references, and extension tutorials are published at **[https://vasudevainamaha.github.io/mcp-code/](https://vasudevainamaha.github.io/mcp-code/)**:
@@ -291,6 +310,7 @@ Full guides, configuration references, and extension tutorials are published at 
 | [**ToolCaller, Connector & Middleware**](https://vasudevainamaha.github.io/mcp-code/guides/tool-caller/) | Fluent pipelines, retries, file sinks, batching, pagination, and policies |
 | [**Host Broker, Sandboxes & Context**](https://vasudevainamaha.github.io/mcp-code/guides/context-and-sandboxes/) | Zero-secret bridging, `SubprocessSandbox`, `DockerSandbox`, and `AgentContext` |
 | [**Agent SDK Integrations**](https://vasudevainamaha.github.io/mcp-code/guides/sdk-integrations/) | Deep-dive setup for LangGraph, DeepAgents, Google ADK, CrewAI, and custom loops |
+| [**Benchmarks & Evaluation**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) | Live A/B latency, token, and accuracy benchmarks (Direct MCP vs. `mcp-code`) |
 | [**Extensibility**](https://vasudevainamaha.github.io/mcp-code/guides/extensibility/) | Custom backends, middleware, policy checks, sandboxes, and renderers |
 | [**Releases**](https://vasudevainamaha.github.io/mcp-code/releases/) | Release summaries and upgrade notes |
 
@@ -309,6 +329,7 @@ Runnable scripts are available in the [`examples/`](https://github.com/VasuDevAi
 | [`05_crewai_agent.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/05_crewai_agent.py) | CrewAI `Agent` integration |
 | [`06_live_deepwiki_and_stdio.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/06_live_deepwiki_and_stdio.py) | Live cross-server orchestration with public DeepWiki HTTP MCP and a local stdio MCP server |
 | [`07_real_llm_openrouter.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/07_real_llm_openrouter.py) | End-to-end live LLM agent using OpenRouter + DeepWiki + local stdio MCP |
+| [`agents_poc/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/agents_poc) | Standalone reproducible A/B benchmark (Direct MCP vs. `mcp-code` + DeepAgents) using PyPI `mcp-code` |
 
 ---
 

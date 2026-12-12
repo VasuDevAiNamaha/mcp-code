@@ -40,7 +40,6 @@ import argparse
 import json
 import os
 import re
-import sys
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field
@@ -48,16 +47,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import mcp_code
 from deepagents import create_deep_agent
 from deepagents.backends import LocalShellBackend
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
+
+import mcp_code
 from mcp_code import MCPRegistry, PolicyGate, SubprocessSandbox
 from mcp_code.adapters import MCPCodeDeepAgent, MCPCodeLangGraph
-from pydantic import BaseModel, Field
 
 REPOS = [
     "modelcontextprotocol/python-sdk",
@@ -144,9 +144,7 @@ def _make_llm(model: str, api_key: str) -> ChatOpenAI:
     )
 
 
-def _build_direct_mcp_tools(
-    registry: MCPRegistry, stats: dict[str, int]
-) -> list[StructuredTool]:
+def _build_direct_mcp_tools(registry: MCPRegistry, stats: dict[str, int]) -> list[StructuredTool]:
     """Wrap DeepWiki's raw MCP tools directly for LangChain `create_agent`."""
     dw = registry.connector("deepwiki")
 
@@ -261,7 +259,8 @@ def _verify_accuracy(
                     all_ok = False
                     notes.append(f"{repo} {key}: expected {val}")
         notes.insert(
-            0, f"Exact line/char matches: {exact_matches}/{total_checks}; largest={expected_largest}"
+            0,
+            f"Exact line/char matches: {exact_matches}/{total_checks}; largest={expected_largest}",
         )
         return all_ok, notes
 
@@ -307,8 +306,8 @@ SCENARIO_PROMPTS: dict[str, str] = {
         "largest repo, and include the 3-bullet architectural summary."
     ),
     "C": (
-        "Fetch the full DeepWiki documentation contents (`read_wiki_contents`) for "
-        "'modelcontextprotocol/python-sdk' and report:\n"
+        "Fetch the full DeepWiki documentation contents (`read_wiki_contents`, which returns a "
+        "single Markdown string) for 'modelcontextprotocol/python-sdk' and report:\n"
         "1. Exact total_lines and total_words (whitespace-split word count).\n"
         "2. Exact case-insensitive occurrence counts for each term: "
         "'Streamable', 'stdio', 'ClientSession', and 'FastMCP'.\n"
@@ -342,7 +341,7 @@ def _run_direct_mcp(
             )
             result = agent.invoke(
                 {"messages": [{"role": "user", "content": SCENARIO_PROMPTS[scenario]}]},
-                config={"recursion_limit": 14},
+                config={"recursion_limit": 16},
             )
             elapsed = time.perf_counter() - t0
             messages = result["messages"]
@@ -408,7 +407,8 @@ def _run_mcp_code(
                 tools=mcp_lg.tools(inline_api=True),
                 system_prompt=mcp_lg.system_prompt(
                     "You are a precise engineering analyst. Solve the task in ONE concise Python "
-                    "script via `run_mcp_code`: use `ToolCaller(deepwiki, ...).parallel(max_concurrency=4)` "
+                    "script via `run_mcp_code`: use "
+                    "`ToolCaller(deepwiki, ...).parallel(max_concurrency=4)` "
                     "for multi-repo fetches, compute all counts/filtering in Python, save large "
                     "raw outputs to `scratch_dir`, and ALWAYS call `ctx.return_result(value)` at "
                     "the end of the script (bare expressions produce no output)."
@@ -416,7 +416,7 @@ def _run_mcp_code(
             )
             result = agent.invoke(
                 {"messages": [{"role": "user", "content": SCENARIO_PROMPTS[scenario]}]},
-                config={"recursion_limit": 14},
+                config={"recursion_limit": 16},
             )
             elapsed = time.perf_counter() - t0
             messages = result["messages"]
@@ -470,9 +470,8 @@ def _run_deepagents_mcp_code(
     config_path: Path,
     truth: dict[str, Any],
 ) -> RunMetrics:
-    """Run real `deepagents.create_deep_agent` + `LocalShellBackend` wrapped by `MCPCodeDeepAgent`."""
+    """Run `deepagents.create_deep_agent` + `LocalShellBackend` wrapped by `MCPCodeDeepAgent`."""
     t0 = time.perf_counter()
-    py_exe = sys.executable.replace("\\", "/")
     try:
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -482,25 +481,22 @@ def _run_deepagents_mcp_code(
                 scratch_dir=Path(tmp),
             ) as mcp_da,
         ):
-            backend = mcp_da.wrap_backend(LocalShellBackend(root_dir=tmp))
+            backend = mcp_da.wrap_backend(LocalShellBackend(root_dir=tmp, inherit_env=True))
             llm = _make_llm(model, api_key)
             agent = create_deep_agent(
                 model=llm,
                 backend=backend,
                 system_prompt=mcp_da.system_prompt(
-                    "You are a precise engineering analyst. IMPORTANT: DeepWiki repositories are "
-                    "remote MCP resources, NOT local files — do NOT call `ls` or `glob` to search "
-                    "for them. Instead, use `write_file` to create `/analyze.py` using "
-                    "`from mcp_code import connect, ToolCaller` (`deepwiki = connect('deepwiki')`), "
-                    f'then run it with `execute(command=\'"{py_exe}" analyze.py\')`. '
-                    "Use `ToolCaller(deepwiki, ...).parallel(max_concurrency=4)` for multi-repo "
-                    "fetches, compute exact metrics in Python, save large payloads to files, "
-                    "and print ONLY a compact JSON summary to stdout."
+                    "You are a precise engineering analyst. Solve the task by writing ONE Python "
+                    "script `/analyze.py` with `write_file` and running `python analyze.py` via "
+                    "`execute`. Use `ToolCaller(deepwiki, ...).parallel(max_concurrency=4)` for "
+                    "multi-repo fetches, compute exact metrics in Python, save large payloads to "
+                    "local files, and print ONLY a compact JSON summary to stdout."
                 ),
             )
             result = agent.invoke(
                 {"messages": [{"role": "user", "content": SCENARIO_PROMPTS[scenario]}]},
-                config={"recursion_limit": 14},
+                config={"recursion_limit": 16},
             )
             elapsed = time.perf_counter() - t0
             messages = result["messages"]
@@ -556,7 +552,7 @@ def _print_summary(runs: list[RunMetrics]) -> None:
     for r in runs:
         acc = "PASS" if r.accuracy_passed else ("FAIL" if r.accuracy_passed is False else "N/A")
         print(
-            f"{r.scenario:<9} {r.mode:<20} {str(r.ok):<5} {r.wall_seconds:>8.2f} "
+            f"{r.scenario:<9} {r.mode:<20} {r.ok!s:<5} {r.wall_seconds:>8.2f} "
             f"{r.llm_turns:>6} {r.prompt_tokens:>10,} {r.completion_tokens:>8,} "
             f"{r.total_tokens:>9,} {r.mcp_tool_calls:>9} {acc:<10}"
         )
@@ -571,8 +567,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark Direct MCP vs mcp-code.")
     parser.add_argument(
         "--model",
-        default=os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
-        help="OpenRouter model ID (default: openai/gpt-4o-mini)",
+        default=os.environ.get("OPENROUTER_MODEL", "openai/gpt-4.1-mini"),
+        help="OpenRouter model ID (default: openai/gpt-4.1-mini)",
     )
     parser.add_argument(
         "--scenarios",
@@ -606,7 +602,7 @@ def main() -> None:
     config_path = Path(__file__).resolve().parent / "mcp.json"
     print(f"mcp-code version : {mcp_code.__version__}")
     print(f"Model            : {args.model}")
-    print(f"MCP Server       : https://mcp.deepwiki.com/mcp")
+    print("MCP Server       : https://mcp.deepwiki.com/mcp")
     print(f"Scenarios        : {', '.join(args.scenarios)}")
 
     print("\nFetching live ground truth from DeepWiki...")
