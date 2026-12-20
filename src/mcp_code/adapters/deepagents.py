@@ -15,7 +15,9 @@ import shlex
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import parse_qs, urlsplit
 
+from mcp_code._env import build_clean_env, validate_env_key
 from mcp_code.adapters.base import BaseSDKIntegration
 from mcp_code.adapters.langgraph import create_langgraph_tools
 from mcp_code.broker import MCPHostBroker
@@ -138,13 +140,24 @@ def _normalize_windows_virtual_paths(command: str, workspace_root: Path | None) 
     return _LEADING_SLASH_TOKEN.sub(_replace, command)
 
 
+def _sanitize_windows_set_value(key: str, value: str) -> str:
+    """Validate/escape ``value`` for Windows ``cmd.exe`` ``set "K=V"`` assignments."""
+    if "\r" in value or "\n" in value or '"' in value:
+        raise ValueError(f"Unsafe character in Windows environment value for {key!r}")
+    return value
+
+
 def _prefix_env_command(command: str, env: dict[str, str], *, shell: str = "auto") -> str:
     """Prefix ``command`` with zero-secret bridge env vars for POSIX or Windows shells."""
     if not env:
         return command
+    for k in env:
+        validate_env_key(k)
     resolved = ("windows" if os.name == "nt" else "posix") if shell == "auto" else shell
     if resolved == "windows":
-        assigns = " && ".join(f'set "{k}={v}"' for k, v in env.items())
+        assigns = " && ".join(
+            f'set "{k}={_sanitize_windows_set_value(k, v)}"' for k, v in env.items()
+        )
         return f"{assigns} && {command}"
     assigns = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
     return f"env {assigns} sh -c {shlex.quote(command)}"
@@ -216,6 +229,51 @@ class MCPCodeSandboxBackend(_SandboxBase):
             as_read_result=_is_deepagents_backend(self._inner),
         )
 
+    def _read_virtual_search(self, file_path: str, *, offset: int = 0, limit: int = 2000) -> Any:
+        from mcp_code.render import PythonClassRenderer
+        from mcp_code.search import BM25ToolSearcher
+
+        parsed = urlsplit(file_path)
+        params = parse_qs(parsed.query)
+        query = params.get("q", [""])[0]
+        server = params.get("server", [None])[0]
+        top_k = int(params.get("top_k", ["10"])[0])
+        all_specs = []
+        for name in [server] if server else self._broker.registry.names:
+            all_specs.extend(self._broker.registry.connector(name).tools())
+        matches = BM25ToolSearcher().search(all_specs, query, server=server, top_k=top_k)
+        grouped: dict[str, list[Any]] = {}
+        for m in matches:
+            grouped.setdefault(m.spec.server, []).append(m.spec)
+        rendered = PythonClassRenderer().render_tool_subset(grouped, standalone=True)
+        return _render_virtual_read(
+            rendered,
+            offset=offset,
+            limit=limit,
+            as_read_result=_is_deepagents_backend(self._inner),
+        )
+
+    def _inject_local_backend_env(self) -> bool:
+        """Inject bridge env directly into ``inner.env`` when wrapping a local backend.
+
+        Avoids placing ``MCP_CODE_BRIDGE_TOKEN`` inside shell command strings/argv.
+        Returns ``True`` if injected natively, ``False`` if command prefixing is needed.
+        """
+        if self._host_override is not None:
+            return False
+        inner_env = getattr(self._inner, "env", None)
+        if not isinstance(inner_env, dict):
+            return False
+        bridge_env = self._broker.sandbox_env()
+        inner_env.update(bridge_env)
+        bin_dir = str(Path(sys.executable).parent)
+        existing_path = inner_env.get("PATH") or inner_env.get("Path") or ""
+        if bin_dir not in existing_path.split(os.pathsep):
+            inner_env["PATH"] = (
+                f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else bin_dir
+            )
+        return True
+
     def _execute_env(self) -> dict[str, str]:
         env = self._broker.sandbox_env(host_override=self._host_override)
         if self._host_override is None:
@@ -248,6 +306,8 @@ class MCPCodeSandboxBackend(_SandboxBase):
             if resolved == "windows" and self._host_override is None
             else command
         )
+        if self._inject_local_backend_env():
+            return normalized
         return _prefix_env_command(normalized, self._execute_env(), shell=self._shell)
 
     def execute(
@@ -296,6 +356,8 @@ class MCPCodeSandboxBackend(_SandboxBase):
     ) -> Any:
         if file_path.rstrip("/") == self.virtual_api_path:
             return self._read_virtual_api(offset=offset, limit=limit)
+        if file_path.startswith("/mcp/search"):
+            return self._read_virtual_search(file_path, offset=offset, limit=limit)
         if _is_deepagents_backend(self._inner) or _callable_accepts_kwarg(
             self._inner.read, "offset"
         ):
@@ -310,6 +372,8 @@ class MCPCodeSandboxBackend(_SandboxBase):
     ) -> Any:
         if file_path.rstrip("/") == self.virtual_api_path:
             return self._read_virtual_api(offset=offset, limit=limit)
+        if file_path.startswith("/mcp/search"):
+            return self._read_virtual_search(file_path, offset=offset, limit=limit)
         inner_aread = getattr(self._inner, "aread", None)
         if inner_aread is not None:
             if _is_deepagents_backend(self._inner) or _callable_accepts_kwarg(
@@ -459,6 +523,27 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
     """
 
     backend_wrapper_cls: type[MCPCodeSandboxBackend] = MCPCodeSandboxBackend
+
+    def safe_shell_env(
+        self,
+        *,
+        host_override: str | None = None,
+        extra_env: dict[str, str] | None = None,
+    ) -> dict[str, str]:
+        """Build a zero-secret env dict safe to pass to ``LocalShellBackend(inherit_env=False)``.
+
+        Includes only ``DEFAULT_ENV_ALLOWLIST`` plus the active Python environment's
+        ``PATH`` and this integration's ephemeral host-broker bridge env vars.
+        """
+        bin_dir = str(Path(sys.executable).parent)
+        base = build_clean_env()
+        existing_path = base.get("PATH") or base.get("Path") or ""
+        if bin_dir not in existing_path.split(os.pathsep):
+            base["PATH"] = f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else bin_dir
+        base.update(self.broker_env(host_override=host_override))
+        if extra_env:
+            base.update(extra_env)
+        return base
 
     def wrap_backend(
         self,

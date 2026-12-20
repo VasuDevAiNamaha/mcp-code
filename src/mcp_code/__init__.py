@@ -40,13 +40,16 @@ from mcp_code.registry import MCPRegistry, connect
 from mcp_code.render import PythonClassRenderer, render_connector_class, render_registry_api
 from mcp_code.runner import ScriptRunner
 from mcp_code.sandbox import (
+    DEFAULT_ENV_ALLOWLIST,
     BaseSandbox,
     DockerSandbox,
     InProcessSandbox,
+    MontySandbox,
     Sandbox,
     SandboxResult,
     SubprocessSandbox,
 )
+from mcp_code.search import BM25ToolSearcher, SearchMatch, ToolSearcher
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, ToolSpec
 
 try:
@@ -75,11 +78,17 @@ __all__ = [
     "Sandbox",
     "BaseSandbox",
     "SandboxResult",
+    "DEFAULT_ENV_ALLOWLIST",
     "SubprocessSandbox",
     "DockerSandbox",
+    "MontySandbox",
     "InProcessSandbox",
     "load_config",
     "expand_env",
+    # Tool Search
+    "ToolSearcher",
+    "BM25ToolSearcher",
+    "SearchMatch",
     # Middleware
     "Middleware",
     "BaseMiddleware",
