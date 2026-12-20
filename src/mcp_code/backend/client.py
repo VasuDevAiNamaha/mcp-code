@@ -54,8 +54,8 @@ class ClientBackend:
 
     # ------------------------------------------------------------------ lifecycle
     async def _owner_main(self) -> None:
-        assert self._ready is not None
-        assert self._closing is not None
+        if self._ready is None or self._closing is None:
+            raise RuntimeError("ClientBackend owner started without lifecycle events.")
         try:
             async with Client(self._target, **self._client_kwargs) as client:
                 self._client = client
