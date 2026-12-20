@@ -1,4 +1,5 @@
-<img src="assets/mcp-code-logo.svg" alt="mcp-code" width="188" height="46" />
+![mcp-code](assets/mcp-code-logo-light.svg#only-light){ width="160" }
+![mcp-code](assets/mcp-code-logo-dark.svg#only-dark){ width="160" }
 
 **Execute typed MCP tool calls directly from sandboxed Python — with host-side authentication, policy guardrails, and native agent framework adapters.**
 

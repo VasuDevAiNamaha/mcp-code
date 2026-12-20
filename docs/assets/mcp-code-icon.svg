@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="mcp-code icon">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#18181B" stroke="#10B981" stroke-opacity="0.45" stroke-width="2"/>
-  <path d="M24 20 L13 32 L24 44" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M36 18 L28 46" fill="none" stroke="#10B981" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M40 20 L51 32 L40 44" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="mcp-code">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#18181B"/>
+  <path d="M18 22L29.5 32L18 42" fill="none" stroke="#34D399" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M33 42H46" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round"/>
 </svg>

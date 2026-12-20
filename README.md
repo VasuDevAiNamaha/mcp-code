@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo.svg" alt="mcp-code" width="188" height="46" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-light.svg" />
+  <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-light.svg" alt="mcp-code" width="160" height="40" />
+</picture>
 
 **Execute typed MCP tool calls directly from sandboxed Python — with host-side authentication, policy guardrails, and native agent framework adapters.**
 
