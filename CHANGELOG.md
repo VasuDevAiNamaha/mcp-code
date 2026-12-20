@@ -7,6 +7,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+Performance, startup latency, search ranking, and cross-SDK ergonomics release.
+
+### Added
+- **Optional Fast JSON Extra (`mcp-code[fast]`):** Added `src/mcp_code/_json.py` using `orjson.dumps` (`>=3.12`) for serialization and `msgspec.json.decode` (`>=0.19`) for low-memory large-payload decoding when installed, falling back transparently to the Python standard library `json` module.
+
+### Improved
+- **Lazy Package Loading & Zero-SDK Sandbox Children (`__init__.py`, `backend/__init__.py`, `_exec.py`, `registry.py`, `types.py`):** Converted package-level exports to PEP 562 lazy `__getattr__` and decoupled `exec_script_source` into `_exec.py` so `SubprocessSandbox` and `DockerSandbox` child scripts run purely on the Python standard library without importing the host `mcp` SDK.
+- **Auto-Progressive Discovery Default Across All SDK Adapters (`adapters/{base,langgraph,google_adk,crewai,deepagents}.py`):** Set `BaseSDKIntegration.DEFAULT_INLINE_THRESHOLD = 30` (configurable via `inline_threshold=` on `__init__` and `from_config()`, or `None` to always inline), consolidated tool-mode resolution into `BaseSDKIntegration._resolve_tool_mode()`, updated `MCPCodeDeepAgent.system_prompt()` to use `/mcp/search` on large catalogs, and added concise execution and `MontySandbox` runtime guidance to `build_prompt()`.
+- **Cached `BM25ToolSearcher` & Lookup-Verb Tie-Breaking (`search.py`):** Added per-spec weighted token caching, `operator.itemgetter` sorting, and read-only/lookup-verb tie-breaking for higher recall and lower latency on large catalogs.
+- **O(1) Spec Lookup & Bounded Artifact Inspection (`connector.py`, `caller.py`, `context.py`, `types.py`):** Replaced linear tool-spec scans with O(1) dictionary indexes, cached `to_snake()` normalization via `functools.lru_cache`, and bounded `_inspect_file()` to read only leading bytes instead of loading entire large files into memory.
+
+## [0.2.1] - 2026-12-21
+
+Documentation, PyPI metadata, and visual identity refresh (#34).
+
+### Improved
+- **Theme-Aware Light/Dark Wordmarks & Palette (`docs/assets/`, `mkdocs.yml`, `README.md`):** Replaced the previous icon with transparent Charcoal (`#18181B`) and Emerald (`#059669` / `#34D399`) `>_ mcp-code` SVG wordmarks (`mcp-code-logo-light.svg` / `mcp-code-logo-dark.svg`), matching icons, and live PyPI / GitHub Release badges.
+- **Capabilities Overview (`README.md`, `docs/index.md`):** Replaced the inline benchmark table with a concise Sandboxes, Tool Search, and Architecture overview while keeping detailed benchmarks in `docs/guides/benchmarks.md`.
+
 ## [0.2.0] - 2026-12-21
 
 Security hardening, `MontySandbox`, BM25/regex tool discovery, HTTP/1.1 keep-alive & Unix-domain socket bridge transport, and concurrency/reliability fixes.
@@ -99,7 +120,9 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...v0.1.3

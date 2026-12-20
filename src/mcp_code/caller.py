@@ -6,9 +6,10 @@ import asyncio
 import copy
 from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from typing_extensions import Self
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 from mcp_code._loop import LoopThread
 from mcp_code._pipeline import ErrorPolicy, FileFormat, PipelineMixin
@@ -110,6 +111,8 @@ class ToolCaller(PipelineMixin):
         )
         self._max_concurrency = max(1, max_concurrency)
         self._on_error: ErrorPolicy = on_error
+        self._spec_cache_source: list[ToolSpec] | None = None
+        self._spec_index: dict[str, ToolSpec] = {}
 
     def _clone(
         self,
@@ -150,10 +153,14 @@ class ToolCaller(PipelineMixin):
     # ------------------------------------------------------------------ execution
     async def _resolve_spec(self, tool_name: str) -> ToolSpec | None:
         tools = await self._backend.list_tools()
-        for spec in tools:
-            if spec.name == tool_name or spec.method_name == tool_name:
-                return spec
-        return None
+        if tools is not self._spec_cache_source:
+            index: dict[str, ToolSpec] = {}
+            for spec in tools:
+                index[spec.name] = spec
+                index[spec.method_name] = spec
+            self._spec_cache_source = tools
+            self._spec_index = index
+        return self._spec_index.get(tool_name)
 
     async def _dispatch_on_loop(
         self, tool: str, arguments: Mapping[str, Any] | None = None

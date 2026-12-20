@@ -167,6 +167,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
     """Wraps any DeepAgents ``SandboxBackendProtocol`` to inject live MCP bridge access."""
 
     virtual_api_path: str = _VIRTUAL_API_PATH
+    virtual_search_prefix: str = "/mcp/search"
 
     def __init__(
         self,
@@ -550,19 +551,37 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
             host_override=host_override,
         )
 
-    def system_prompt(self, base_prompt: str = "") -> str:
-        """Append live rendered standalone Python MCP classes + ``connect()`` guide."""
-        rendered = self.runner.renderer.render_registry(self.registry, standalone=True)
+    def system_prompt(
+        self,
+        base_prompt: str = "",
+        *,
+        include_api: bool | None = None,
+    ) -> str:
+        """Append MCP ``connect()`` instructions and live Python classes (or search guidance)."""
+        should_include = (
+            (not self._should_use_progressive_search()) if include_api is None else include_api
+        )
         guidance = (
             "Connected MCP servers are remote services (NOT local files — do NOT search for them "
             "with `ls` or `glob`). To call them, write a Python script via `write_file` "
             "(e.g. `/run_mcp.py`) importing `from mcp_code import connect, ToolCaller`, "
             "call `server = connect('<server_name>')`, and run `python run_mcp.py` via `execute`.\n"
-            f"(Full reference is also available at `{self.backend_wrapper_cls.virtual_api_path}`.)"
+            f"(Full reference: `{self.backend_wrapper_cls.virtual_api_path}`; "
+            f"search tools via `{self.backend_wrapper_cls.virtual_search_prefix}?q=<keywords>`.)"
         )
         prefix = f"{base_prompt.strip()}\n\n" if base_prompt.strip() else ""
-        return f"{prefix}{guidance}\n\n```python\n{rendered}\n```"
+        if should_include:
+            rendered = self.runner.renderer.render_registry(self.registry, standalone=True)
+            return f"{prefix}{guidance}\n\n```python\n{rendered}\n```"
+        summary = self.runner.list_connectors()
+        return f"{prefix}{guidance}\n\nConnected servers:\n{summary}"
 
-    def tools(self, *, inline_api: bool = True) -> list[Any]:
+    def tools(self, *, inline_api: bool | None = None) -> list[Any]:
         """Optional tool-based fallback when DeepAgents uses a non-shell ``StateBackend``."""
-        return create_langgraph_tools(self.runner, return_command=False, inline_api=inline_api)
+        effective_inline, single_tool = self._resolve_tool_mode(inline_api)
+        return create_langgraph_tools(
+            self.runner,
+            return_command=False,
+            inline_api=effective_inline,
+            single_tool=single_tool,
+        )

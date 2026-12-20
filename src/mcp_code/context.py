@@ -42,10 +42,13 @@ def _inspect_file(path: Path, max_preview: int = 400) -> tuple[int, list[str], s
     if not path.exists():
         return 0, [], ""
     size = path.stat().st_size
+    read_limit = max_preview * 8
     try:
-        raw = path.read_text(encoding="utf-8", errors="replace")[: max_preview * 4]
+        with path.open("rb") as fh:
+            raw_bytes = fh.read(read_limit)
     except OSError:
         return size, [], ""
+    raw = raw_bytes.decode("utf-8", errors="replace")[: max_preview * 4]
 
     schema: list[str] = []
     stripped = raw.strip()

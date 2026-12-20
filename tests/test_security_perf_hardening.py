@@ -625,3 +625,122 @@ def test_context_budget_guard_bounds_oversized_stderr(
         assert "ValueError" in out2.stderr
         assert "[truncated stderr:" in out2.stderr
         assert len(out2.artifacts) == 0
+
+
+# --- v0.2.2: Lazy imports, auto-progressive threshold, BM25 tie-break, bounded inspect ---
+def test_lazy_imports_skip_mcp_sdk_in_sandbox_children() -> None:
+    import subprocess
+
+    snippet = (
+        "import sys; from mcp_code import AgentContext, ToolCaller, connect; "
+        "from mcp_code._exec import exec_script_source; "
+        "assert 'mcp' not in sys.modules, 'mcp SDK should stay lazy in sandbox children'; "
+        "print('OK')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", snippet],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "OK" in proc.stdout
+
+
+def test_default_inline_threshold_auto_switches_to_progressive_across_sdks(tmp_path: Path) -> None:
+    specs = [
+        ToolSpec("ops", f"get_item_{i}", description=f"Read item {i}", read_only=True)
+        for i in range(40)
+    ]
+
+    class _LargeBackend(BaseBackend):
+        async def list_tools(self) -> list[ToolSpec]:
+            return specs
+
+        async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult[Any]:
+            return ToolResult(self.name, name, True, data={"tool": name})
+
+    reg = MCPRegistry().add_backend(_LargeBackend("ops"))
+    try:
+        # Google ADK: default inline_threshold=30 auto-switches 40 tools to progressive mode
+        with MCPCodeADK(reg, sandbox=InProcessSandbox(), scratch_dir=tmp_path / "adk") as adk:
+            adk_names = [fn.__name__ for fn in adk.tools()]
+            assert "search_mcp_tools" in adk_names
+            assert "run_mcp_code" in adk_names
+            instr = adk.instruction()
+            assert "search_mcp_tools" in instr
+            assert "def get_item_39(" not in instr
+
+        # Explicit inline_threshold=None restores full inline mode
+        with MCPCodeADK(
+            reg,
+            sandbox=InProcessSandbox(),
+            scratch_dir=tmp_path / "adk_inline",
+            inline_threshold=None,
+        ) as adk_full:
+            assert [fn.__name__ for fn in adk_full.tools()] == ["run_mcp_code"]
+
+        # DeepAgents: large catalog uses concise summary + /mcp/search pointer
+        with MCPCodeDeepAgent(reg, sandbox=InProcessSandbox(), scratch_dir=tmp_path / "da") as da:
+            prompt = da.system_prompt()
+            assert "/mcp/search" in prompt
+            assert "def get_item_39(" not in prompt
+
+        # MontySandbox prompt includes pure-Python guidance
+        with MCPCodeADK(reg, sandbox=MontySandbox(), scratch_dir=tmp_path / "monty_p") as adk_m:
+            assert "Monty VM" in adk_m.instruction()
+
+        # LangGraph: auto-switches to 4 progressive tools when > DEFAULT_INLINE_THRESHOLD
+        pytest.importorskip("langgraph")
+        from mcp_code.adapters import MCPCodeLangGraph
+
+        with MCPCodeLangGraph(
+            reg, sandbox=InProcessSandbox(), scratch_dir=tmp_path / "lg_prog"
+        ) as lg:
+            lg_names = [t.name for t in lg.tools()]
+            assert lg_names == [
+                "list_mcp_connectors",
+                "search_mcp_tools",
+                "inspect_mcp_connector",
+                "run_mcp_code",
+            ]
+    finally:
+        reg.close()
+
+
+def test_bm25_tie_breaker_prefers_read_only_lookup_verbs() -> None:
+    specs = [
+        ToolSpec(
+            "jira",
+            "archive_sprint",
+            description="Archive jira sprint records",
+            read_only=False,
+            destructive=True,
+        ),
+        ToolSpec(
+            "jira", "create_sprint", description="Create jira sprint records", read_only=False
+        ),
+        ToolSpec("jira", "list_sprint", description="List jira sprint records", read_only=True),
+        ToolSpec("jira", "get_sprint", description="Get jira sprint records", read_only=True),
+    ]
+    searcher = BM25ToolSearcher()
+    matches = searcher.search(specs, "jira sprint records", top_k=2)
+    top_names = {m.spec.name for m in matches}
+    assert top_names == {"list_sprint", "get_sprint"}
+
+
+def test_inspect_file_bounded_read_and_json_codec(tmp_path: Path) -> None:
+    from mcp_code._json import dumps_bytes, loads_bytes
+    from mcp_code.context import _inspect_file
+
+    big = tmp_path / "events.jsonl"
+    line = '{"event_id": 1, "service": "billing", "payload": "' + ("x" * 200) + '"}\n'
+    big.write_text(line * 500, encoding="utf-8")
+    size, schema, preview = _inspect_file(big, max_preview=120)
+    assert size == big.stat().st_size
+    assert "event_id" in schema
+    assert len(preview) <= 125
+
+    raw = dumps_bytes({"ok": True, "items": [1, 2, 3]})
+    assert loads_bytes(raw) == {"ok": True, "items": [1, 2, 3]}

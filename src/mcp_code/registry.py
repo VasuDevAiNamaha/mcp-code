@@ -10,8 +10,6 @@ from typing import Any, overload
 from mcp_code._loop import LoopThread
 from mcp_code.backend.base import MCPBackend
 from mcp_code.backend.bridge import BridgeBackend, list_bridge_servers
-from mcp_code.backend.client import ClientBackend
-from mcp_code.backend.config import load_config, target_from_entry
 from mcp_code.caller import ErrorPolicy
 from mcp_code.connector import Connector
 from mcp_code.errors import ConfigError
@@ -53,6 +51,8 @@ class MCPRegistry:
         on_error: ErrorPolicy = "collect",
     ) -> MCPRegistry:
         """Create a registry from an ``mcp.json`` file path or parsed dict."""
+        from mcp_code.backend.config import load_config, target_from_entry
+
         reg = cls(middlewares=middlewares, on_error=on_error)
         for name, entry in load_config(source).items():
             reg.add(name, target_from_entry(name, entry))
@@ -118,6 +118,8 @@ class MCPRegistry:
         read_timeout_seconds: float | None = None,
     ) -> MCPRegistry:
         """Register an MCP server target (URL, StdioServerParameters, Transport, or server)."""
+        from mcp_code.backend.client import ClientBackend
+
         self._backends[name] = ClientBackend(
             name, target, read_timeout_seconds=read_timeout_seconds
         )

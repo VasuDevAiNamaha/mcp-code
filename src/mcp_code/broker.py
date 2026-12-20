@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import hmac
-import json
 import os
 import secrets
 import socket
@@ -28,6 +27,7 @@ from types import TracebackType
 from typing import Any
 from urllib.parse import unquote
 
+from mcp_code._json import dumps_bytes, loads_bytes
 from mcp_code.backend.bridge import ENV_BRIDGE_TOKEN, ENV_BRIDGE_URL, HEADER_RUN_ID
 from mcp_code.errors import ConfigError, MCPCodeError, PolicyViolation
 from mcp_code.middleware import CacheMiddleware, CallNext, Middleware, PolicyGate, Trace
@@ -227,7 +227,7 @@ class MCPHostBroker:
                 *,
                 close: bool = False,
             ) -> None:
-                raw = json.dumps(body, default=str, ensure_ascii=False).encode("utf-8")
+                raw = dumps_bytes(body)
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
@@ -263,7 +263,7 @@ class MCPHostBroker:
                 if length == 0:
                     return {}
                 raw = self.rfile.read(length)
-                data = json.loads(raw.decode("utf-8"))
+                data = loads_bytes(raw)
                 return data if isinstance(data, dict) else {}
 
             def do_GET(self) -> None:

@@ -1,5 +1,24 @@
 # Releases
 
+## `v0.2.2` — 2026-12-21
+
+Performance, sandbox startup latency, search ranking, and cross-SDK ergonomics release.
+
+- **Lazy Package Imports & Pure-Stdlib Sandbox Children:** PEP 562 lazy loading in `mcp_code` and `mcp_code.backend` plus lightweight `_exec.py` keep the host `mcp` SDK out of `SubprocessSandbox` and `DockerSandbox` child processes, dramatically reducing cold startup latency.
+- **Auto-Progressive Discovery Across All SDKs:** `BaseSDKIntegration.DEFAULT_INLINE_THRESHOLD = 30` automatically activates `search_mcp_tools` / `/mcp/search` on large catalogs across LangGraph, Google ADK, CrewAI, and DeepAgents (override with `inline_threshold=None` or explicit `inline_api=`).
+- **Cached BM25 Search, O(1) Lookups & Bounded I/O:** Per-spec BM25 token caching with read-only/lookup-verb tie-breaking, O(1) tool-spec indexes in `Connector`/`ToolCaller`, cached `to_snake()`, bounded binary reads in `_inspect_file()`, and optional `mcp-code[fast]` (`orjson` + `msgspec`).
+
+---
+
+## `v0.2.1` — 2026-12-21
+
+Documentation, PyPI metadata, and visual identity refresh ([#34](https://github.com/VasuDevAiNamaha/mcp-code/pull/34)).
+
+- **Theme-Aware Light/Dark Wordmarks:** Transparent Charcoal (`#18181B`) and Emerald (`#059669` / `#34D399`) `>_ mcp-code` SVG wordmarks, matching icons, and live PyPI / GitHub Release badges.
+- **Updated README & Docs Homepage:** Replaced the inline benchmark table with a concise Sandboxes, Tool Search, and Architecture overview.
+
+---
+
 ## `v0.2.0` — 2026-12-21
 
 Security hardening, `MontySandbox`, BM25/regex tool discovery, persistent HTTP/1.1 & Unix-domain socket bridge transport, and concurrency/reliability fixes ([#20](https://github.com/VasuDevAiNamaha/mcp-code/issues/20)–[#27](https://github.com/VasuDevAiNamaha/mcp-code/issues/27)).

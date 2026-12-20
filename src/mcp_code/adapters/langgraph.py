@@ -53,40 +53,11 @@ class MCPCodeLangGraph(BaseSDKIntegration):
         (``list_mcp_connectors``, ``search_mcp_tools``, ``inspect_mcp_connector``,
         ``run_mcp_code``).
         """
-        if inline_api is None:
-            if self._should_use_progressive_search():
-                return create_langgraph_tools(
-                    self.runner,
-                    inline_api=False,
-                    return_command=return_command,
-                    approval_node=approval_node,
-                    allowed_state_keys=allowed_state_keys,
-                    allowed_goto_nodes=allowed_goto_nodes,
-                )
-            if self._api_in_system_prompt:
-                return create_langgraph_tools(
-                    self.runner,
-                    inline_api=False,
-                    single_tool=True,
-                    return_command=return_command,
-                    approval_node=approval_node,
-                    allowed_state_keys=allowed_state_keys,
-                    allowed_goto_nodes=allowed_goto_nodes,
-                )
-            self._api_inlined_in_tools = True
-            return create_langgraph_tools(
-                self.runner,
-                inline_api=True,
-                return_command=return_command,
-                approval_node=approval_node,
-                allowed_state_keys=allowed_state_keys,
-                allowed_goto_nodes=allowed_goto_nodes,
-            )
-        if inline_api:
-            self._api_inlined_in_tools = True
+        effective_inline, single_tool = self._resolve_tool_mode(inline_api)
         return create_langgraph_tools(
             self.runner,
-            inline_api=inline_api,
+            inline_api=effective_inline,
+            single_tool=single_tool,
             return_command=return_command,
             approval_node=approval_node,
             allowed_state_keys=allowed_state_keys,
