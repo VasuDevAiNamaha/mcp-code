@@ -631,15 +631,14 @@ def test_context_budget_guard_bounds_oversized_stderr(
 def test_lazy_imports_skip_mcp_sdk_in_sandbox_children() -> None:
     import subprocess
 
+    snippet = (
+        "import sys; from mcp_code import AgentContext, ToolCaller, connect; "
+        "from mcp_code._exec import exec_script_source; "
+        "assert 'mcp' not in sys.modules, 'mcp SDK should stay lazy in sandbox children'; "
+        "print('OK')"
+    )
     proc = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from mcp_code import AgentContext, ToolCaller, connect; "
-            "from mcp_code._exec import exec_script_source; "
-            "assert 'mcp' not in sys.modules, 'mcp SDK should stay lazy in sandbox children'; "
-            "print('OK')",
-        ],
+        [sys.executable, "-c", snippet],
         capture_output=True,
         text=True,
         timeout=15,
