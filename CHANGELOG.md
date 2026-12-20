@@ -7,6 +7,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+Security hardening, `MontySandbox`, BM25/regex tool discovery, HTTP/1.1 keep-alive & Unix-domain socket bridge transport, and concurrency/reliability fixes.
+
+### Added
+- **Zero-Filesystem, Zero-Network `MontySandbox` (`mcp-code[monty]`, #23):** Pure-Python sandbox backed by `pydantic-monty` with strict memory, duration, and recursion limits while routing MCP calls through host `PolicyGate`, `CacheMiddleware`, and `Trace`.
+- **BM25 & Regex Tool Search (`search.py`, #24):** Zero-dependency `BM25ToolSearcher` (`ToolSearcher` protocol, `SearchMatch`) with weighted identifier tokenization, `regex:` pattern mode, and server/read-only/destructive filters. Exposed via `ScriptRunner.search_tools()`, paginated `ScriptRunner.inspect_connector()`, `search_mcp_tools` tools across LangGraph, Google ADK, and CrewAI, and virtual `/mcp/search?q=...` in DeepAgents.
+- **Persistent HTTP/1.1 Bridge & Unix-Domain Socket Transport (`broker.py`, `backend/bridge.py`, #25):** Thread-safe persistent `http.client.HTTPConnection` / `_UnixHTTPConnection` pooling, `text_same_as_data` wire deduplication (halving large JSON payloads), `max_body_bytes` request size enforcement (`413 Payload Too Large` with clean half-close), and optional `AF_UNIX` Unix-domain sockets (`0600` permissions).
+- **Centralized Environment & Path Hygiene (`_env.py`, #20, #21, #26):** Exported `DEFAULT_ENV_ALLOWLIST` with unified cross-platform environment filtering, scratch-directory path & symlink containment (`resolve_contained_path`), and mode-`0600` `--env-file` generation.
+- **DeepAgents Safe Shell Env & Native Injection (`adapters/deepagents.py`, #26):** Added `MCPCodeDeepAgent.safe_shell_env()` for `LocalShellBackend(inherit_env=False)` and native `inner.env` bridge injection so bearer tokens stay out of shell command strings.
+
+### Security
+- **`SubprocessSandbox` Environment Isolation (#20):** Strips the child environment down to `DEFAULT_ENV_ALLOWLIST` by default (`inherit_env=False`, customizable via `env_allowlist=`).
+- **Hardened `DockerSandbox` Defaults (#23):** Enables `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--read-only` root filesystem with bounded `--tmpfs /tmp`, `--pids-limit=64`, non-root `--user=65534:65534`, mode-`0600` `--env-file`, forced `docker rm -f` cleanup on timeout, read-only `/opt/mcp_code_pkg:ro` package mount, and `--network=none` over a mounted Unix socket on POSIX.
+- **Artifact Containment & Adapter Guardrails (#21):** Enforces scratch-directory containment in `AgentContext.register_artifact()`, `ScriptRunner`, and `MCPCodeADK` (with a 10 MiB read cap), and blocks reserved `"messages"` keys and arbitrary `control.goto` targets in `MCPCodeLangGraph` unless allowlisted via `allowed_state_keys` / `allowed_goto_nodes`.
+- **Clean Default Env for `stdio` MCP Servers (#27):** `mcp.json` `stdio` entries default to filtered environments (`inherit_env=False`, opt-in `"inherit_env": true`).
+- **Static Security Linting in CI:** Permanently enabled `ruff` `S` (flake8-bandit) rules across `src/mcp_code/`.
+
+### Fixed
+- **`PolicyGate` Symmetric Pattern Matching (#22):** `allow` / `deny` patterns now match raw names, `snake_case`, `server.tool`, `server.snake_case`, and `fnmatchcase` globs (`sqlite.*`, `*.drop*`); added `PolicyGate.reset()`.
+- **`CacheMiddleware` Single-Dispatch Fix:** Fixed duplicate downstream invocation for non-read-only tools when `read_only_only=False`.
+- **Per-Attempt Directory & Trace Isolation (#27):** `ScriptRunner.run()` allocates unique physical attempt directories (preventing stale `envelope.json` reuse on retries with the same `run_id`), filters `Trace` records by `X-MCP-Code-Run-Id`, backs `AgentContext._active` with `ContextVar`, and enforces `timeout_seconds` in `InProcessSandbox`.
+- **Bounded `stderr` Eviction (`ContextBudgetGuard`):** Evicts oversized `stderr` while preserving trailing exception summaries and avoiding duplicated inline previews in `ArtifactRef`.
+- **Code Quality & Packaging:** Eliminated the `caller`/`connector` import cycle, resolved all CodeQL static analysis alerts, and updated locked dependencies (`langgraph` 1.3.5, `langchain-core` 1.9.5, `deepagents` 0.7.53, `mypy` 2.5.0).
+
 ## [0.1.4] - 2026-12-13
 
 Documentation, brand icon, and verified middleware & caching showcase release.
@@ -74,7 +99,8 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...v0.1.2

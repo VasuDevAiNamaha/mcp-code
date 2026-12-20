@@ -1,5 +1,16 @@
 # Releases
 
+## `v0.2.0` — 2026-12-21
+
+Security hardening, `MontySandbox`, BM25/regex tool discovery, persistent HTTP/1.1 & Unix-domain socket bridge transport, and concurrency/reliability fixes ([#20](https://github.com/VasuDevAiNamaha/mcp-code/issues/20)–[#27](https://github.com/VasuDevAiNamaha/mcp-code/issues/27)).
+
+- **Hardened Sandboxes & `MontySandbox`:** `SubprocessSandbox` filters host env via `DEFAULT_ENV_ALLOWLIST` by default; `DockerSandbox` enables `--cap-drop=ALL`, `--read-only`, `--pids-limit`, non-root `--user`, mode-`0600` `--env-file`, forced timeout cleanup, and `--network=none` over Unix-domain sockets; added `MontySandbox` (`mcp-code[monty]`) for zero-filesystem, zero-network pure-Python execution.
+- **BM25 & Regex Tool Search:** Zero-dependency `BM25ToolSearcher` with `search_tools()`, paginated `inspect_connector()`, `search_mcp_tools` across LangGraph, Google ADK, and CrewAI, and `/mcp/search?q=...` in DeepAgents.
+- **HTTP/1.1 Keep-Alive & Unix-Domain Socket Bridge:** Persistent connection pooling in `BridgeBackend`, large-payload wire deduplication, `max_body_bytes` request capping, and optional `AF_UNIX` transport.
+- **Containment, Policy & Concurrency Hardening:** Scratch-directory & symlink containment across `AgentContext`, `ScriptRunner`, and `MCPCodeADK`; LangGraph `allowed_state_keys` / `allowed_goto_nodes`; symmetric `PolicyGate` `server.tool`/glob matching; DeepAgents `safe_shell_env()` + native `inner.env` injection; per-attempt directories & `X-MCP-Code-Run-Id` trace isolation; `CacheMiddleware` single-dispatch fix; bounded `stderr` eviction in `ContextBudgetGuard`.
+
+---
+
 ## `v0.1.4` — 2026-12-13
 
 Documentation, pure icon-only brand mark, and verified middleware & caching guide release (refreshing the PyPI project page with absolute SVG icon URLs).
