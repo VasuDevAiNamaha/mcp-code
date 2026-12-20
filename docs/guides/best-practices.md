@@ -86,11 +86,11 @@ from mcp_code.adapters import MCPCodeLangGraph
 mcp_lg = MCPCodeLangGraph.from_config(
     "mcp.json",
     sandbox=DockerSandbox(image="python:3.12-slim"),
-    policy=PolicyGate.safe_default(
+    policy=PolicyGate(
         max_calls=50,
         max_writes=10,
         allow_destructive=False,
-        deny_tools={"sqlite.dropTable", "payments_api.purgeDisputeHistory"},
+        deny={"sqlite.dropTable", "payments_api.purgeDisputeHistory"},
     ),
 )
 ```
@@ -125,4 +125,4 @@ If a script unexpectedly prints an oversized payload, `ContextBudgetGuard` autom
 | **Local dev & CI scripts** | `with MCPCodeLangGraph.from_config("mcp.json") as mcp_lg:` (`SubprocessSandbox`, deterministic teardown) |
 | **Web APIs & multi-tenant backends** | Create one `MCPRegistry` + adapter per user session (lazy broker startup, no `with` needed); call `.close()` on session end |
 | **Untrusted prompts in production** | `sandbox=DockerSandbox(image="python:3.12-slim")` + `PolicyGate.safe_default(...)` |
-| **LangChain DeepAgents** | `mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace", inherit_env=True))` (Windows virtual `/script.py` paths are normalized automatically) |
+| **LangChain DeepAgents** | `mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace", inherit_env=False, env=mcp_da.safe_shell_env()))` (zero host secrets; Windows virtual `/script.py` paths normalized automatically) |

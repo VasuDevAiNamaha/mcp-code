@@ -24,8 +24,9 @@ agent = create_agent(
 ```
 
 - **Automatic API deduplication (`v0.1.3`):** Calling both `mcp_lg.tools()` and `mcp_lg.system_prompt(...)` in **either order** automatically embeds the rendered Python API block once (no duplicate tokens). Pass `inline_api=False` on `tools()` for progressive 3-tool discovery (`list` → `inspect` → `run`) on very large catalogs.
+- **Progressive tool search (`inline_api=False` or `inline_threshold=30`):** For large catalogs (100–1,000+ tools), pass `inline_api=False` (or set `inline_threshold=30` on `MCPCodeLangGraph` / `MCPCodeADK` / `MCPCodeCrewAI`) to expose `search_mcp_tools(query, server=None, top_k=10)` (BM25 + `regex:` search) alongside `list_mcp_connectors`, paginated `inspect_mcp_connector`, and `run_mcp_code`.
 - `return_command=False` *(default)*: uses `response_format="content_and_artifact"` so `ToolMessage.content` stays tiny while `ToolMessage.artifact` holds off-context files and the execution trace.
-- `return_command=True`: returns a LangGraph `Command(update=..., goto=...)`, automatically routing `ctx.set_control("approval_required", ...)` to your `human_review` node.
+- `return_command=True`: returns a LangGraph `Command(update=..., goto=...)`, automatically routing `ctx.set_control("approval_required", ...)` to your `approval_node`. Arbitrary `control.goto` targets are disabled by default unless explicitly allowlisted via `allowed_goto_nodes={...}`, and reserved keys (`"messages"`) cannot be overwritten by sandboxed scripts (use `allowed_state_keys={...}` to restrict state writes further).
 
 ---
 
@@ -41,7 +42,9 @@ from mcp_code.adapters import MCPCodeDeepAgent
 mcp_da = MCPCodeDeepAgent.from_config("mcp.json")
 agent = create_deep_agent(
     model="anthropic:claude-sonnet-4-5",
-    backend=mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace")),
+    backend=mcp_da.wrap_backend(
+        LocalShellBackend(root_dir="./workspace", inherit_env=False, env=mcp_da.safe_shell_env())
+    ),
     system_prompt=mcp_da.system_prompt("Triage Sprint 14 blockers."),
 )
 ```

@@ -18,9 +18,10 @@ See the [Authentication & Zero-Secret Security Guide](authentication.md) for a f
 
 | Sandbox | Isolation | Best For |
 | :--- | :--- | :--- |
-| `SubprocessSandbox` *(default for SDK integrations)* | Separate OS process + wall-clock timeout + zero MCP secrets | Local dev, CI, single-tenant servers |
-| `DockerSandbox` | Isolated Docker container (`--memory`, `--cpus`, mounted `/scratch`) | Production multi-step scripts |
-| `InProcessSandbox` | Same process | Ultra-fast unit tests & trusted internal scripts |
+| `SubprocessSandbox` *(default for SDK integrations)* | Separate OS process + `DEFAULT_ENV_ALLOWLIST` + wall-clock timeout | Local dev, CI, single-tenant servers |
+| `DockerSandbox` | Hardened container (`--cap-drop=ALL`, `--read-only`, `--pids-limit`, `--env-file`, `--network=none` over Unix socket, orphan cleanup) | Production multi-step scripts needing C-extensions / scratch files |
+| `MontySandbox` *(`mcp-code[monty]`)* | Zero-FS, zero-network Rust Python isolate (`pydantic-monty`) + millisecond startup + memory/recursion caps | High-security untrusted pure-Python orchestration without Docker |
+| `InProcessSandbox` | Same process (`ContextVar` isolation + worker thread timeout) | Ultra-fast unit tests & trusted internal scripts |
 
 ```python
 from mcp_code import DockerSandbox, SubprocessSandbox

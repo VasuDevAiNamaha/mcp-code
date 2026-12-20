@@ -163,6 +163,12 @@ from mcp_code import PolicyGate
 PolicyGate.safe_default(max_calls=50, max_writes=5)  # Default on SDK adapters
 PolicyGate.read_only(max_calls=50)  # Only readOnlyHint=True tools allowed
 PolicyGate.unrestricted()  # No caps
+
+# Allow/deny lists match raw names, snake_case names, server.tool, and globs:
+PolicyGate(
+    allow={"sqlite.*", "payments.list_*"},
+    deny={"sqlite.dropTable", "payments.purge_disputes", "*.delete_*"},
+)
 ```
 
 ### Custom Policy Rules (`PolicyGate.check`)
