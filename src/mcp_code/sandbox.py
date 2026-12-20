@@ -8,7 +8,6 @@ Every sandbox runs normal Python code and talks back to the host's
 
 from __future__ import annotations
 
-import ast
 import contextlib
 import io
 import subprocess
@@ -28,10 +27,11 @@ from mcp_code._env import (
     build_clean_env,
     write_env_file,
 )
+from mcp_code._exec import exec_script_source
 from mcp_code.broker import MCPHostBroker
 from mcp_code.caller import ToolCaller
 from mcp_code.context import ENV_RESULT_FILE, AgentContext
-from mcp_code.types import ToolResult, ToolSpec
+from mcp_code.types import ToolSpec
 
 __all__ = [
     "BaseSandbox",
@@ -81,64 +81,6 @@ def _decode_stream(data: str | bytes | None) -> str:
     return data or ""
 
 
-class _TrackingStdout:
-    """Forwards writes to the underlying stdout while tracking non-empty output."""
-
-    def __init__(self, inner: Any) -> None:
-        self._inner = inner
-        self.wrote_non_empty = False
-
-    def write(self, s: str) -> int:
-        if s and s.strip():
-            self.wrote_non_empty = True
-        return int(self._inner.write(s))
-
-    def flush(self) -> None:
-        self._inner.flush()
-
-    def __getattr__(self, item: str) -> Any:
-        return getattr(self._inner, item)
-
-
-def exec_script_source(code: str, namespace: dict[str, Any], ctx: AgentContext) -> None:
-    """Execute ``code`` in ``namespace`` with REPL-style last-expression capture.
-
-    If the final top-level statement is a bare expression (e.g.
-    ``deepwiki.ask_wiki_question(...)``) and the script neither calls
-    ``ctx.return_result(...)`` nor prints to ``stdout``, its value is captured
-    automatically (unwrapping :class:`ToolResult` instances) and forwarded to
-    ``ctx.return_result(...)``.
-    """
-    tree = ast.parse(code, "<mcp-code>", "exec")
-    captured_expr = False
-    if tree.body and isinstance(tree.body[-1], ast.Expr):
-        last_expr = tree.body[-1]
-        is_bare_docstring = isinstance(last_expr.value, ast.Constant) and isinstance(
-            last_expr.value.value, str
-        )
-        if not is_bare_docstring:
-            assign = ast.Assign(
-                targets=[ast.Name(id="_mcp_code_last_expr_", ctx=ast.Store())],
-                value=last_expr.value,
-            )
-            ast.copy_location(assign, last_expr)
-            ast.fix_missing_locations(assign)
-            tree.body[-1] = assign
-            captured_expr = True
-
-    compiled = compile(tree, "<mcp-code>", "exec")
-    tracker = _TrackingStdout(sys.stdout)
-    with contextlib.redirect_stdout(tracker):
-        exec(compiled, namespace)  # noqa: S102
-
-    if captured_expr and ctx.envelope.llm_content is None and not tracker.wrote_non_empty:
-        val = namespace.get("_mcp_code_last_expr_")
-        if val is not None:
-            if isinstance(val, ToolResult):
-                val = val.data if val.ok else {"ok": False, "error": val.error}
-            ctx.return_result(val)
-
-
 class BaseSandbox(ABC):
     """Extensible base class for custom sandboxes (subprocess, Docker, Monty, E2B, Modal)."""
 
@@ -149,7 +91,7 @@ class BaseSandbox(ABC):
         lines = [
             "from pathlib import Path as _MCPPath",
             "from mcp_code import AgentContext, ToolCaller, connect",
-            "from mcp_code.sandbox import exec_script_source as _mcp_exec_script_source",
+            "from mcp_code._exec import exec_script_source as _mcp_exec_script_source",
             "ctx = AgentContext.current()",
             f"scratch_dir = _MCPPath({str(scratch_dir)!r})",
         ]

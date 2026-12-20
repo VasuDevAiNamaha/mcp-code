@@ -34,16 +34,10 @@ class MCPCodeCrewAI(BaseSDKIntegration):
 
     def tools(self, *, inline_api: bool | None = None) -> list[Any]:
         """Return CrewAI ``BaseTool`` instances backed by this integration's sandbox & broker."""
-        if inline_api is None:
-            if self._should_use_progressive_search():
-                return create_crewai_tools(self.runner, inline_api=False)
-            if self._api_in_system_prompt:
-                return create_crewai_tools(self.runner, inline_api=False, single_tool=True)
-            self._api_inlined_in_tools = True
-            return create_crewai_tools(self.runner, inline_api=True)
-        if inline_api:
-            self._api_inlined_in_tools = True
-        return create_crewai_tools(self.runner, inline_api=inline_api)
+        effective_inline, single_tool = self._resolve_tool_mode(inline_api)
+        return create_crewai_tools(
+            self.runner, inline_api=effective_inline, single_tool=single_tool
+        )
 
 
 def create_crewai_tools(

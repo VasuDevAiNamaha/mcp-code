@@ -7,16 +7,17 @@ import weakref
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from typing_extensions import Self
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 from mcp_code.envelope import ContextBudgetGuard, ExecutionEnvelope
 from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
 from mcp_code.runner import ScriptRunner
-from mcp_code.sandbox import Sandbox, SubprocessSandbox
+from mcp_code.sandbox import MontySandbox, Sandbox, SubprocessSandbox
 from mcp_code.search import ToolSearcher
 from mcp_code.types import ToolCallRecord
 
@@ -26,7 +27,15 @@ _PREBOUND_SCOPE_NOTE = (
     "Runtime scope: all listed connector instances, `scratch_dir` (`pathlib.Path`), "
     "`ToolCaller`, and `ctx` are already pre-bound in scope — DO NOT `import` them "
     "(only use `from mcp_code import connect` when running standalone scripts outside "
-    "`run_mcp_code`)."
+    "`run_mcp_code`). Always invoke the execution tool rather than returning unexecuted code."
+)
+_PROGRESSIVE_SEARCH_NOTE = (
+    "Discovery: use `search_mcp_tools(query)` (or `list_mcp_connectors` / "
+    "`inspect_mcp_connector`) to inspect relevant methods before calling `run_mcp_code`."
+)
+_MONTY_RUNTIME_NOTE = (
+    "Sandbox runtime: pure-Python Monty VM (no file I/O, network, or third-party imports; "
+    "use built-in Python types and pre-bound connectors directly)."
 )
 
 
@@ -44,6 +53,8 @@ class BaseSDKIntegration:
         with MCPCodeLangGraph.from_config("mcp.json") as mcp_lg:
             ...
     """
+
+    DEFAULT_INLINE_THRESHOLD: ClassVar[int] = 30
 
     def __init__(
         self,
@@ -63,7 +74,7 @@ class BaseSDKIntegration:
         evict_stderr: bool = True,
         retain_evicted_stderr: bool = True,
         timeout_seconds: float = 30.0,
-        inline_threshold: int | None = None,
+        inline_threshold: int | None = DEFAULT_INLINE_THRESHOLD,
         owns_registry: bool = False,
     ) -> None:
         self.registry = registry
@@ -113,6 +124,7 @@ class BaseSDKIntegration:
         cache: CacheMiddleware | bool = True,
         max_context_chars: int = 16_000,
         timeout_seconds: float = 30.0,
+        inline_threshold: int | None = DEFAULT_INLINE_THRESHOLD,
     ) -> Self:
         """1-line factory: loads ``mcp.json`` and owns both registry and broker lifecycle."""
         registry = MCPRegistry.from_config(source)
@@ -124,6 +136,7 @@ class BaseSDKIntegration:
             cache=cache,
             max_context_chars=max_context_chars,
             timeout_seconds=timeout_seconds,
+            inline_threshold=inline_threshold,
             owns_registry=True,
         )
 
@@ -169,6 +182,19 @@ class BaseSDKIntegration:
             and self.runner.total_tool_count() > self._inline_threshold
         )
 
+    def _resolve_tool_mode(self, inline_api: bool | None) -> tuple[bool, bool]:
+        """Resolve ``(effective_inline_api, single_tool)`` and record prompt-dedup state."""
+        if inline_api is None:
+            if self._should_use_progressive_search():
+                return False, False
+            if self._api_in_system_prompt:
+                return False, True
+            self._api_inlined_in_tools = True
+            return True, False
+        if inline_api:
+            self._api_inlined_in_tools = True
+        return inline_api, False
+
     def search_tools(
         self,
         query: str,
@@ -199,10 +225,16 @@ class BaseSDKIntegration:
     ) -> str:
         """Compose base instructions with live Python classes (deduplicating when in tools)."""
         should_include = (not self._api_inlined_in_tools) if include_api is None else include_api
+        notes: list[str] = [_PREBOUND_SCOPE_NOTE]
+        if isinstance(self.runner.sandbox, MontySandbox):
+            notes.append(_MONTY_RUNTIME_NOTE)
+        if not should_include and not self._api_inlined_in_tools:
+            notes.append(_PROGRESSIVE_SEARCH_NOTE)
+        notes_block = "\n".join(notes)
         if should_include:
             self._api_in_system_prompt = True
             api = self.render_api()
-            block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}\n\n```python\n{api}\n```"
+            block = f"{header.rstrip()}\n\n{notes_block}\n\n```python\n{api}\n```"
         else:
-            block = f"{header.rstrip()}\n\n{_PREBOUND_SCOPE_NOTE}"
+            block = f"{header.rstrip()}\n\n{notes_block}"
         return f"{base.rstrip()}\n\n{block}" if base.strip() else block

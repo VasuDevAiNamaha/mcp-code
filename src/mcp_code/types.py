@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic
 
-from typing_extensions import TypeVar
-
 if TYPE_CHECKING:
     from mcp_types import CallToolResult, Tool
+    from typing_extensions import TypeVar
+else:
+    try:
+        from typing_extensions import TypeVar
+    except ImportError:
+        from typing import TypeVar as _StdlibTypeVar
+
+        def TypeVar(name: str, *_args: Any, **_kwargs: Any) -> Any:
+            return _StdlibTypeVar(name)
+
 
 T = TypeVar("T", default=Any)
 
@@ -21,6 +30,7 @@ _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _NON_IDENT = re.compile(r"[^0-9a-zA-Z]+")
 
 
+@functools.lru_cache(maxsize=2048)
 def to_snake(name: str) -> str:
     """Normalise any tool / parameter name to ``snake_case``.
 

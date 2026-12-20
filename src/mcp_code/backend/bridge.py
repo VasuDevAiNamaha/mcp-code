@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import http.client
-import json
 import os
 import queue
 import socket
@@ -21,6 +20,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from mcp_code._env import ENV_RUN_ID
+from mcp_code._json import dumps_bytes, loads_bytes
 from mcp_code.errors import ConfigError, PolicyViolation, ServerConnectionError
 from mcp_code.types import ToolResult, ToolSpec
 
@@ -138,11 +138,7 @@ class _BridgeConnectionPool:
         run_id: str | None = None,
     ) -> dict[str, Any]:
         full_path = f"{self._base_path}{path}" if self._base_path else path
-        body_bytes = (
-            json.dumps(payload, default=str, ensure_ascii=False).encode("utf-8")
-            if payload is not None
-            else None
-        )
+        body_bytes = dumps_bytes(payload) if payload is not None else None
         headers: dict[str, str] = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
@@ -198,10 +194,10 @@ class _BridgeConnectionPool:
             else:
                 self._release(conn)
 
-            body_text = raw_bytes.decode("utf-8", errors="replace")
             if status >= 400:
+                body_text = raw_bytes.decode("utf-8", errors="replace")
                 try:
-                    err_body = json.loads(body_text)
+                    err_body = loads_bytes(raw_bytes)
                 except ValueError:
                     err_body = {"error": body_text}
                 msg = str(err_body.get("error") or reason)
@@ -211,7 +207,7 @@ class _BridgeConnectionPool:
                     raise ConfigError(msg)
                 raise ServerConnectionError(f"Bridge HTTP {status}: {msg}")
 
-            parsed = json.loads(body_text)
+            parsed = loads_bytes(raw_bytes)
             return parsed if isinstance(parsed, dict) else {}
 
         raise ServerConnectionError(f"Could not reach MCPHostBroker at {self.base_url}: {last_exc}")

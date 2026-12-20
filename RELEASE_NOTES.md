@@ -1,33 +1,24 @@
-## `mcp-code` v0.2.0
+## `mcp-code` v0.2.2
 
-Security hardening, `MontySandbox`, BM25/regex tool search for large MCP catalogs, persistent HTTP/1.1 & Unix-domain socket bridge transport, and concurrency/reliability fixes.
+Performance, sandbox startup latency, search ranking, and cross-SDK ergonomics release.
 
 ### Highlights
 
-- **Sandbox Isolation & Hardening (#20, #23):**
-  - `SubprocessSandbox` now strips the host environment to `DEFAULT_ENV_ALLOWLIST` by default (`inherit_env=False`).
-  - `DockerSandbox` runs hardened by default (`--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--read-only`, bounded `--tmpfs /tmp`, `--pids-limit=64`, non-root `--user`, mode-`0600` `--env-file`, forced `docker rm -f` timeout cleanup, read-only package mount, and `--network=none` over Unix-domain sockets on POSIX).
-  - Added **`MontySandbox`** (`pip install "mcp-code[monty]"`), a zero-filesystem, zero-network pure-Python isolate powered by `pydantic-monty`.
-- **BM25 & Regex Tool Search (#24):** Added zero-dependency `BM25ToolSearcher` (with `regex:` mode and server/read-only/destructive filters), exposed via `ScriptRunner.search_tools()`, paginated `inspect_connector()`, `search_mcp_tools` tools across LangGraph, Google ADK, and CrewAI, and `/mcp/search?q=...` in DeepAgents.
-- **High-Throughput Bridge Transport (#25):** Upgraded `MCPHostBroker` and `BridgeBackend` to persistent HTTP/1.1 keep-alive connection pooling, 2× large-payload wire deduplication, `max_body_bytes` protection (`413`), and optional `AF_UNIX` Unix-domain sockets.
-- **Defense-in-Depth & Correctness (#21, #22, #26, #27):**
-  - Host-side scratch-directory & symlink containment across `AgentContext`, `ScriptRunner`, and `MCPCodeADK` (10 MiB read cap), plus `allowed_state_keys` / `allowed_goto_nodes` guardrails in `MCPCodeLangGraph`.
-  - `PolicyGate` now matches raw names, `snake_case`, `server.tool`, and globs symmetrically; added `PolicyGate.reset()`.
-  - Native `inner.env` bridge injection and `MCPCodeDeepAgent.safe_shell_env()` for DeepAgents `LocalShellBackend`.
-  - Per-attempt run directories & `X-MCP-Code-Run-Id` trace correlation, `ContextVar`-scoped `AgentContext`, `InProcessSandbox` timeout enforcement, `CacheMiddleware` single-dispatch fix, and bounded `stderr` eviction in `ContextBudgetGuard`.
+- **Lazy Package Imports & Pure-Stdlib Sandbox Children:** Switched `mcp_code` and `mcp_code.backend` to PEP 562 lazy loading and decoupled `exec_script_source` into `_exec.py` so `SubprocessSandbox` and `DockerSandbox` child scripts run purely on the standard library without importing the host `mcp` SDK.
+- **Auto-Progressive Discovery Default Across All SDKs:** Enabled `DEFAULT_INLINE_THRESHOLD = 30` by default on `BaseSDKIntegration` (`MCPCodeLangGraph`, `MCPCodeADK`, `MCPCodeCrewAI`, `MCPCodeDeepAgent`) with unified `_resolve_tool_mode()` logic, `inline_threshold=` on `from_config()`, concise `MontySandbox` runtime hints, and `/mcp/search` guidance for large catalogs in DeepAgents.
+- **Faster Cached `BM25ToolSearcher` with Read-Only Tie-Breaking:** Added per-spec weighted token caching, `operator.itemgetter` sorting, and read-only/lookup-verb tie-breaking for stronger recall and lower latency on 100–1,000+ tool catalogs.
+- **O(1) Tool Resolution, Bounded Artifact Reads & Optional `mcp-code[fast]` Extra:** Replaced linear tool scans in `Connector` and `ToolCaller` with O(1) dictionary indexes, cached `to_snake()`, bounded `AgentContext` artifact inspection to leading bytes (preventing memory spikes on large files), and added optional `orjson`/`msgspec` acceleration via `pip install "mcp-code[fast]"`.
 
 ### Upgrade
 
 ```bash
 pip install -U mcp-code
-# or with uv
-uv add "mcp-code>=0.2.0"
-# optional MontySandbox extra (Python 3.11+)
-pip install "mcp-code[monty]>=0.2.0"
+# optional fast JSON codec (orjson + msgspec)
+pip install "mcp-code[fast]>=0.2.2"
 ```
 
 ### Links
 
-- **PyPI:** https://pypi.org/project/mcp-code/0.2.0/
+- **PyPI:** https://pypi.org/project/mcp-code/0.2.2/
 - **Documentation:** https://vasudevainamaha.github.io/mcp-code/
-- **Full Changelog:** https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...v0.2.0
+- **Full Changelog:** https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.1...v0.2.2

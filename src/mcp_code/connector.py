@@ -5,9 +5,10 @@ from __future__ import annotations
 import copy
 import difflib
 from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from typing_extensions import Self
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 from mcp_code._loop import LoopThread
 from mcp_code._pipeline import ErrorPolicy, PipelineMixin
@@ -78,6 +79,8 @@ class Connector(PipelineMixin):
         self._loop = loop or LoopThread()
         self._middlewares: tuple[Middleware, ...] = tuple(middlewares)
         self._on_error: ErrorPolicy = on_error
+        self._spec_cache_source: list[ToolSpec] | None = None
+        self._spec_index: dict[str, ToolSpec] = {}
 
     @property
     def name(self) -> str:
@@ -152,14 +155,25 @@ class Connector(PipelineMixin):
             max_pages=max_pages,
         )
 
+    def _get_spec_index(self, specs: list[ToolSpec]) -> dict[str, ToolSpec]:
+        if specs is not self._spec_cache_source:
+            index: dict[str, ToolSpec] = {}
+            for spec in specs:
+                index[spec.name] = spec
+                index[spec.method_name] = spec
+            self._spec_cache_source = specs
+            self._spec_index = index
+        return self._spec_index
+
     def __getattr__(self, item: str) -> BoundTool:
         if item.startswith("_"):
             raise AttributeError(item)
         specs = self.tools()
+        index = self._get_spec_index(specs)
+        spec = index.get(item) or index.get(to_snake(item))
+        if spec is not None:
+            return self.bound_tool_cls(self, spec)
         target_snake = to_snake(item)
-        for spec in specs:
-            if spec.name == item or spec.method_name == item or spec.method_name == target_snake:
-                return self.bound_tool_cls(self, spec)
         names = [s.method_name for s in specs]
         suggestions = difflib.get_close_matches(target_snake, names, n=3, cutoff=0.5)
         raise UnknownToolError(self.name, item, suggestions)
