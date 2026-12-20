@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "mcp-code"
 dynamic = ["version"]
-description = "Let AI agents and Python code call any MCP server directly — cutting token usage up to 99.8% at scale with zero-secret host-side authentication."
+description = "Execute typed MCP tool calls directly from sandboxed Python with host-side authentication, pluggable sandboxes, and native agent framework adapters."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

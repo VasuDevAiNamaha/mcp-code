@@ -1,54 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="mcp-code icon">
-  <defs>
-    <linearGradient id="surface" x1="12%" y1="6%" x2="88%" y2="94%">
-      <stop offset="0%" stop-color="#312E81"/>
-      <stop offset="52%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#0D9488"/>
-    </linearGradient>
-    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
-      <stop offset="50%" stop-color="#A5B4FC" stop-opacity="0.10"/>
-      <stop offset="100%" stop-color="#5EEAD4" stop-opacity="0.30"/>
-    </linearGradient>
-    <linearGradient id="bridge" x1="25%" y1="80%" x2="75%" y2="20%">
-      <stop offset="0%" stop-color="#5EEAD4"/>
-      <stop offset="50%" stop-color="#CCFBF1"/>
-      <stop offset="100%" stop-color="#99F6E4"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.32"/>
-      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-
-  <!-- Sculpted squircle backdrop -->
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#surface)"/>
-  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="url(#rim)" stroke-width="2"/>
-
-  <!-- Subtle central energy glow -->
-  <circle cx="64" cy="64" r="44" fill="url(#glow)"/>
-
-  <!-- Subtle horizontal protocol pins bridging chevrons to hub -->
-  <line x1="34" y1="64" x2="52" y2="64" stroke="#99F6E4" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/>
-  <line x1="76" y1="64" x2="94" y2="64" stroke="#99F6E4" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/>
-
-  <!-- Left code chevron (<) -->
-  <path d="M44 40 L22 64 L44 88" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Right code chevron (>) -->
-  <path d="M84 40 L106 64 L84 88" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Diagonal MCP protocol bridge conduit (forms the code slash / ) -->
-  <line x1="53" y1="92" x2="75" y2="36" stroke="url(#bridge)" stroke-width="6.5" stroke-linecap="round"/>
-
-  <!-- Protocol endpoint & hub nodes -->
-  <circle cx="75" cy="34" r="7.5" fill="#5EEAD4"/>
-  <circle cx="75" cy="34" r="3.2" fill="#134E4A"/>
-
-  <circle cx="53" cy="94" r="7.5" fill="#5EEAD4"/>
-  <circle cx="53" cy="94" r="3.2" fill="#134E4A"/>
-
-  <!-- Central host-broker hub ring -->
-  <circle cx="64" cy="64" r="10.5" fill="#312E81" stroke="#FFFFFF" stroke-width="4.5"/>
-  <circle cx="64" cy="64" r="3.5" fill="#5EEAD4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="mcp-code icon">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#18181B" stroke="#10B981" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M24 20 L13 32 L24 44" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 18 L28 46" fill="none" stroke="#10B981" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M40 20 L51 32 L40 44" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

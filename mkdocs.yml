@@ -1,5 +1,5 @@
 site_name: mcp-code
-site_description: Call any MCP server directly from Python — cut agent tokens up to 99.8% at scale with zero-secret host-side authentication.
+site_description: Execute typed MCP tool calls directly from sandboxed Python with host-side authentication, pluggable sandboxes, and agent framework adapters.
 site_url: https://vasudevainamaha.github.io/mcp-code/
 repo_url: https://github.com/VasuDevAiNamaha/mcp-code
 repo_name: VasuDevAiNamaha/mcp-code
@@ -12,14 +12,14 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
+      primary: black
       accent: teal
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
+      primary: black
       accent: teal
       toggle:
         icon: material/brightness-4
