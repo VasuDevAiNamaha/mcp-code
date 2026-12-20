@@ -106,6 +106,7 @@ class CallRequest:
     arguments: Mapping[str, Any] = field(default_factory=dict)
     spec: ToolSpec | None = None
     meta: Mapping[str, Any] = field(default_factory=dict)
+    run_id: str | None = None
 
     def with_arguments(self, arguments: Mapping[str, Any]) -> CallRequest:
         return replace(self, arguments=dict(arguments))
@@ -305,3 +306,4 @@ class ToolCallRecord:
     duration_ms: float
     error: str | None = None
     dry_run: bool = False
+    run_id: str | None = None

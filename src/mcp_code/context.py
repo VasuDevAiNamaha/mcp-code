@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import mimetypes
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
+from mcp_code._env import resolve_contained_path
 from mcp_code.envelope import ArtifactRef, ControlSignal, ExecutionEnvelope
 
 __all__ = ["AgentContext", "ENV_RESULT_FILE"]
@@ -64,6 +67,11 @@ def _inspect_file(path: Path, max_preview: int = 400) -> tuple[int, list[str], s
     return size, schema, preview
 
 
+_ACTIVE_CONTEXT: contextvars.ContextVar[AgentContext | None] = contextvars.ContextVar(
+    "mcp_code_active_context", default=None
+)
+
+
 class AgentContext:
     """Explicit result & artifact channel used inside agent-written scripts.
 
@@ -79,23 +87,41 @@ class AgentContext:
     :class:`~mcp_code.envelope.ExecutionEnvelope` separate from ``stdout``.
     """
 
-    _active: AgentContext | None = None
-
-    def __init__(self, result_file: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        result_file: str | Path | None = None,
+        *,
+        scratch_dir: str | Path | None = None,
+    ) -> None:
         env_path = os.environ.get(ENV_RESULT_FILE)
         resolved = result_file if result_file is not None else env_path
         self._result_file: Path | None = Path(resolved) if resolved else None
+        env_scratch = os.environ.get("MCP_CODE_SCRATCH_DIR")
+        scratch = scratch_dir if scratch_dir is not None else env_scratch
+        self._scratch_dir: Path | None = Path(scratch).resolve() if scratch else None
         self._envelope = ExecutionEnvelope()
 
     @classmethod
     def current(cls) -> AgentContext:
-        if cls._active is None:
-            cls._active = cls()
-        return cls._active
+        active = _ACTIVE_CONTEXT.get()
+        if active is None:
+            active = cls()
+            _ACTIVE_CONTEXT.set(active)
+        return active
 
     @classmethod
     def reset(cls) -> None:
-        cls._active = None
+        _ACTIVE_CONTEXT.set(None)
+
+    @classmethod
+    @contextlib.contextmanager
+    def activate(cls, ctx: AgentContext) -> Iterator[AgentContext]:
+        """Bind ``ctx`` as the active :class:`AgentContext` for the current task/thread."""
+        token = _ACTIVE_CONTEXT.set(ctx)
+        try:
+            yield ctx
+        finally:
+            _ACTIVE_CONTEXT.reset(token)
 
     def return_result(self, value: Any) -> Any:
         """Set the concise final result that goes back into the LLM context."""
@@ -111,8 +137,16 @@ class AgentContext:
         summary: str = "",
         mime_type: str | None = None,
     ) -> ArtifactRef:
-        """Register an off-context file so the LLM gets a pointer + schema preview."""
-        p = Path(path).resolve()
+        """Register an off-context file and attach its metadata and preview.
+
+        When ``scratch_dir`` or ``MCP_CODE_SCRATCH_DIR`` is configured, raises
+        ``ValueError`` if ``path`` resolves outside the scratch directory.
+        """
+        p = (
+            resolve_contained_path(path, self._scratch_dir)
+            if self._scratch_dir is not None
+            else Path(path).resolve()
+        )
         resolved_mime = mime_type if mime_type is not None else _guess_mime_type(p)
         size, schema, preview = _inspect_file(p)
         ref = ArtifactRef(

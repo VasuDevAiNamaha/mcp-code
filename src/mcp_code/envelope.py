@@ -9,6 +9,7 @@ and raw MCP servers.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -114,12 +115,29 @@ class ExecutionEnvelope:
         return json.dumps(self.to_llm_dict(), default=str, ensure_ascii=False, indent=2)
 
 
-class ContextBudgetGuard:
-    """Prevents context rot by auto-evicting oversized outputs to a scratch file.
+_EXC_LINE_RE = re.compile(
+    r"^\s*([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Warning|Exit|Interrupt|StopIteration))\b"
+)
 
-    Any serialized ``llm_content`` or ``stdout`` larger than ``max_chars`` is
-    written to ``scratch_dir`` and replaced with a bounded preview plus an
-    :class:`ArtifactRef` pointing to the full file.
+
+def _extract_exception_summary(stderr: str, max_len: int = 160) -> str | None:
+    """Extract the final Python exception type & start of its message from a traceback."""
+    for line in reversed(stderr.splitlines()):
+        stripped = line.strip()
+        if _EXC_LINE_RE.match(stripped):
+            if len(stripped) > max_len:
+                return stripped[:max_len] + "..."
+            return stripped
+    return None
+
+
+class ContextBudgetGuard:
+    """Enforces character budgets on model-facing execution outputs.
+
+    Checks ``llm_content``, ``stdout``, and ``stderr`` independently against
+    ``max_chars``. Any channel exceeding the budget is replaced with a bounded
+    head/tail preview (preserving the trailing exception summary for ``stderr``)
+    and optionally written to ``scratch_dir`` as an :class:`ArtifactRef`.
     """
 
     def __init__(
@@ -128,10 +146,14 @@ class ContextBudgetGuard:
         scratch_dir: str | Path,
         max_chars: int = 16_000,
         preview_chars: int = 800,
+        evict_stderr: bool = True,
+        retain_evicted_stderr: bool = True,
     ) -> None:
         self.scratch_dir = Path(scratch_dir)
         self.max_chars = max_chars
         self.preview_chars = preview_chars
+        self.evict_stderr = evict_stderr
+        self.retain_evicted_stderr = retain_evicted_stderr
 
     def should_evict(self, text: str) -> bool:
         """Return True when ``text`` exceeds the context budget. Override for token counting."""
@@ -150,6 +172,7 @@ class ContextBudgetGuard:
         artifacts = list(envelope.artifacts)
         llm_content = envelope.llm_content
         stdout = envelope.stdout
+        stderr = envelope.stderr
 
         if llm_content is not None:
             serialized = (
@@ -192,10 +215,31 @@ class ContextBudgetGuard:
                     mime_type="text/plain",
                     size_bytes=out_path.stat().st_size,
                     summary=f"stdout exceeded {self.max_chars} chars and was offloaded to disk.",
-                    preview=preview,
                 )
             )
             stdout = f"[evicted {len(stdout)} chars -> {out_path}]\n{preview}"
+
+        if self.evict_stderr and self.should_evict(stderr):
+            exc_summary = _extract_exception_summary(stderr)
+            preview = self.format_preview(stderr)
+            exc_prefix = f"{exc_summary}\n" if exc_summary and exc_summary not in preview else ""
+            if self.retain_evicted_stderr:
+                out_path = self._evict(f"{rid}_stderr.log", stderr)
+                artifacts.append(
+                    ArtifactRef(
+                        name=f"evicted_stderr_{rid}",
+                        path=str(out_path),
+                        mime_type="text/plain",
+                        size_bytes=out_path.stat().st_size,
+                        summary=(
+                            f"stderr exceeded {self.max_chars} chars ({len(stderr)} chars) "
+                            "and was offloaded to disk."
+                        ),
+                    )
+                )
+                stderr = f"[evicted {len(stderr)} chars -> {out_path}]\n{exc_prefix}{preview}"
+            else:
+                stderr = f"[truncated stderr: {len(stderr)} chars total]\n{exc_prefix}{preview}"
 
         return ExecutionEnvelope(
             llm_content=llm_content,
@@ -204,7 +248,7 @@ class ContextBudgetGuard:
             trace=list(envelope.trace),
             control=envelope.control,
             stdout=stdout,
-            stderr=envelope.stderr,
+            stderr=stderr,
             ok=envelope.ok,
         )
 

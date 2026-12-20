@@ -225,8 +225,9 @@ def test_live_langgraph_command_routing_and_state_updates(
 
 async def test_google_adk_adapter(registry: MCPRegistry, tmp_path: Path) -> None:
     runner = ScriptRunner(registry, scratch_dir=tmp_path / "scratch")
-    list_fn, inspect_fn, run_fn = create_adk_tools(runner)
+    list_fn, search_fn, inspect_fn, run_fn = create_adk_tools(runner)
     assert "atlassian" in list_fn()
+    assert "get_jira_ticket" in search_fn("jira ticket")
     assert "get_jira_ticket" in inspect_fn("atlassian")
 
     @dataclass
@@ -268,6 +269,7 @@ def test_deepagents_adapter(registry: MCPRegistry, tmp_path: Path) -> None:
         tools = mcp_da.tools(inline_api=False)
         assert [t.name for t in tools] == [
             "list_mcp_connectors",
+            "search_mcp_tools",
             "inspect_mcp_connector",
             "run_mcp_code",
         ]

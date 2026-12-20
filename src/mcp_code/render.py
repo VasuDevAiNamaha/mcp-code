@@ -330,6 +330,32 @@ class PythonClassRenderer:
             body = f"{body}\n\n{footer.rstrip()}"
         return body
 
+    def render_tool_subset(
+        self,
+        grouped_tools: Mapping[str, Sequence[ToolSpec]],
+        *,
+        include_helpers: bool = False,
+        standalone: bool = False,
+    ) -> str:
+        """Render a filtered subset of tools (e.g. search matches) grouped by server."""
+        blocks = [
+            self.render_connector(
+                name,
+                specs,
+                include_helpers=False,
+                standalone=standalone,
+            )
+            for name, specs in grouped_tools.items()
+            if specs
+        ]
+        if not blocks:
+            return "# No matching MCP tools found."
+        body = "\n\n".join(blocks)
+        footer = self.standalone_helpers_footer if standalone else self.helpers_footer
+        if include_helpers and footer:
+            body = f"{body}\n\n{footer.rstrip()}"
+        return body
+
 
 _DEFAULT_RENDERER = PythonClassRenderer()
 

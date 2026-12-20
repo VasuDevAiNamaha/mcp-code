@@ -26,6 +26,7 @@ from typing import Any
 
 from mcp import StdioServerParameters
 
+from mcp_code._env import build_clean_env
 from mcp_code.errors import ConfigError
 
 _VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
@@ -86,7 +87,9 @@ def target_from_entry(name: str, entry: Mapping[str, Any]) -> Any:
         if not isinstance(args, list):
             raise ConfigError(f"Server {name!r}: 'args' must be a list")
         env = entry.get("env")
-        merged_env = {**os.environ, **env} if isinstance(env, dict) else None
+        inherit_env = bool(entry.get("inherit_env", False))
+        extra_env = {str(k): str(v) for k, v in env.items()} if isinstance(env, dict) else None
+        merged_env = build_clean_env(extra=extra_env, inherit_env=inherit_env)
         return StdioServerParameters(
             command=str(entry["command"]),
             args=[str(a) for a in args],

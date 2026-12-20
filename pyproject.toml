@@ -46,6 +46,9 @@ google-adk = [
 crewai = [
     "crewai>=0.100; python_version >= '3.11'",
 ]
+monty = [
+    "pydantic-monty>=1.0; python_version >= '3.11'",
+]
 
 [project.urls]
 Homepage = "https://github.com/VasuDevAiNamaha/mcp-code"
@@ -71,7 +74,7 @@ docs = [
 # ---------------------------------------------------------------- build
 [tool.hatch.version]
 source = "vcs"
-fallback-version = "0.1.4.dev0"
+fallback-version = "0.2.0.dev0"
 
 [tool.hatch.version.raw-options]
 local_scheme = "no-local-version"
@@ -103,11 +106,13 @@ select = [
     "ASYNC",    # async pitfalls
     "PT",       # pytest style
     "C4",       # comprehensions
+    "S",        # flake8-bandit security checks
 ]
 ignore = ["RUF022"]  # __all__ is grouped by concept, not sorted
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["B011"]
+"tests/**" = ["B011", "S"]
+"examples/**" = ["S"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -127,6 +132,7 @@ module = [
     "deepagents.*",
     "google.*",
     "crewai.*",
+    "pydantic_monty.*",
 ]
 ignore_missing_imports = true
 

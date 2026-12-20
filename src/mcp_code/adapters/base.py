@@ -17,6 +17,7 @@ from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
 from mcp_code.runner import ScriptRunner
 from mcp_code.sandbox import Sandbox, SubprocessSandbox
+from mcp_code.search import ToolSearcher
 from mcp_code.types import ToolCallRecord
 
 __all__ = ["BaseSDKIntegration"]
@@ -49,18 +50,25 @@ class BaseSDKIntegration:
         registry: MCPRegistry,
         *,
         sandbox: Sandbox | None = None,
+        broker_host: str | None = None,
+        broker_unix_socket: str | Path | None = None,
         scratch_dir: str | Path | None = None,
         policy: PolicyGate | None = None,
         cache: CacheMiddleware | bool = True,
         guard: ContextBudgetGuard | None = None,
         renderer: PythonClassRenderer | None = None,
+        searcher: ToolSearcher | None = None,
         extra_middlewares: Sequence[Middleware] = (),
         max_context_chars: int = 16_000,
+        evict_stderr: bool = True,
+        retain_evicted_stderr: bool = True,
         timeout_seconds: float = 30.0,
+        inline_threshold: int | None = None,
         owns_registry: bool = False,
     ) -> None:
         self.registry = registry
         self._owns_registry = owns_registry
+        self._inline_threshold = inline_threshold
         self._api_inlined_in_tools = False
         self._api_in_system_prompt = False
         self._registry_finalizer: weakref.finalize[Any, Any] | None = (
@@ -69,13 +77,18 @@ class BaseSDKIntegration:
         self.runner = ScriptRunner(
             registry,
             sandbox=sandbox if sandbox is not None else self.default_sandbox(),
+            broker_host=broker_host,
+            broker_unix_socket=broker_unix_socket,
             scratch_dir=scratch_dir,
             policy=policy if policy is not None else self.default_policy(),
             cache=cache,
             guard=guard,
             renderer=renderer,
+            searcher=searcher,
             extra_middlewares=extra_middlewares,
             max_context_chars=max_context_chars,
+            evict_stderr=evict_stderr,
+            retain_evicted_stderr=retain_evicted_stderr,
             timeout_seconds=timeout_seconds,
         )
 
@@ -147,8 +160,27 @@ class BaseSDKIntegration:
         return list(self.runner.broker.trace.records)
 
     def broker_env(self, *, host_override: str | None = None) -> dict[str, str]:
-        """Return zero-secret bridge env vars for external sandboxes."""
+        """Return bridge URL and bearer token environment variables for external sandboxes."""
         return self.runner.broker.sandbox_env(host_override=host_override)
+
+    def _should_use_progressive_search(self) -> bool:
+        return (
+            self._inline_threshold is not None
+            and self.runner.total_tool_count() > self._inline_threshold
+        )
+
+    def search_tools(
+        self,
+        query: str,
+        *,
+        server: str | None = None,
+        top_k: int = 10,
+        read_only_only: bool = False,
+    ) -> str:
+        """Search connected MCP tools by keyword/BM25 or ``regex:``."""
+        return self.runner.search_tools(
+            query, server=server, top_k=top_k, read_only_only=read_only_only
+        )
 
     def render_api(self, *, connectors: Sequence[str] | None = None) -> str:
         """Render connected MCP servers as live Python class definitions."""

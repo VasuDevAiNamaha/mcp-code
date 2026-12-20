@@ -18,11 +18,10 @@ FileFormat = Literal["json", "jsonl", "text"]
 
 
 class PipelineMixin(ABC):
-    """DRY fluent builder shared by :class:`Connector` and :class:`ToolCaller`.
+    """Fluent middleware-pipeline builder shared by :class:`Connector` and :class:`ToolCaller`.
 
-    Every modifier returns a new instance of ``type(self)`` via
-    :meth:`_with_pipeline`, so user subclasses preserve their concrete type
-    across fluent chains (Liskov Substitution Principle).
+    Each modifier returns a cloned instance of ``type(self)`` via
+    :meth:`_with_pipeline`, preserving subclass types across chained calls.
     """
 
     _middlewares: tuple[Middleware, ...]
@@ -34,7 +33,8 @@ class PipelineMixin(ABC):
         *,
         middlewares: tuple[Middleware, ...] | None = None,
         on_error: ErrorPolicy | None = None,
-    ) -> Self: ...
+    ) -> Self:
+        raise NotImplementedError
 
     def use(self, *middlewares: Middleware) -> Self:
         """Return a new instance with ``middlewares`` appended."""
