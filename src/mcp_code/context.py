@@ -137,10 +137,10 @@ class AgentContext:
         summary: str = "",
         mime_type: str | None = None,
     ) -> ArtifactRef:
-        """Register an off-context file so the LLM gets a pointer + schema preview.
+        """Register an off-context file and attach its metadata and preview.
 
-        When running with ``scratch_dir`` / ``MCP_CODE_SCRATCH_DIR``, rejects paths
-        (and symlinks) outside ``scratch_dir`` to prevent host file exfiltration.
+        When ``scratch_dir`` or ``MCP_CODE_SCRATCH_DIR`` is configured, raises
+        ``ValueError`` if ``path`` resolves outside the scratch directory.
         """
         p = (
             resolve_contained_path(path, self._scratch_dir)

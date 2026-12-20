@@ -54,18 +54,7 @@ def _safe_read_artifact_bytes(
 
 
 class MCPCodeADK(BaseSDKIntegration):
-    """First-class Google ADK integration (``LlmAgent(code_executor=...)`` + ``tools``).
-
-    Usage::
-
-        with MCPCodeADK.from_config("mcp.json") as mcp_adk:
-            agent = LlmAgent(
-                name="ops_agent",
-                model="gemini-2.5-flash",
-                instruction=mcp_adk.instruction("Triage Sprint 14 blockers."),
-                code_executor=mcp_adk.code_executor(),
-            )
-    """
+    """Google ADK integration providing a ``BaseCodeExecutor`` and function tools."""
 
     def instruction(
         self,

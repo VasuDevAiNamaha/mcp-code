@@ -48,14 +48,19 @@ CallNext = Callable[[CallRequest], Awaitable[ToolResult]]
 
 @runtime_checkable
 class Middleware(Protocol):
-    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult: ...
+    """Callable interceptor around an MCP tool call."""
+
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        """Intercept ``request`` and delegate to ``call_next``."""
 
 
 class BaseMiddleware(ABC):
-    """Optional ABC for user-defined middlewares."""
+    """Base class for user-defined middlewares."""
 
     @abstractmethod
-    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult: ...
+    async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
+        """Intercept ``request`` and delegate to ``call_next``."""
+        raise NotImplementedError
 
 
 def build_chain(middlewares: Sequence[Middleware], terminal: CallNext) -> CallNext:
@@ -268,10 +273,6 @@ class CacheMiddleware:
 
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
         is_read_only = bool(request.spec is not None and request.spec.read_only)
-        # Explicit writes (spec.read_only is False) are never served from cache when
-        # invalidate_on_write=True; unannotated tools (spec.read_only is None) or
-        # non-read-only tools with read_only_only=False & invalidate_on_write=False
-        # are checked BEFORE dispatching so call_next runs at most once per request.
         is_explicit_write = request.spec is not None and request.spec.read_only is False
         should_invalidate = self.invalidate_on_write and not is_read_only
         cacheable = is_read_only or (
@@ -377,7 +378,6 @@ class PolicyGate:
                 if any(fnmatch.fnmatchcase(c, pat) for c in candidates):
                     return True
                 continue
-            # Also match symmetrically when the pattern itself uses camelCase vs snake_case
             if "." in pat:
                 pat_srv, pat_tool = pat.split(".", 1)
                 if pat_srv == server and to_snake(pat_tool) == snake:

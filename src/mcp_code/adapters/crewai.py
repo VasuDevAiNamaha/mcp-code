@@ -14,18 +14,7 @@ __all__ = ["MCPCodeCrewAI", "create_crewai_tools"]
 
 
 class MCPCodeCrewAI(BaseSDKIntegration):
-    """First-class CrewAI ``Agent`` & ``Crew`` integration.
-
-    Usage::
-
-        with MCPCodeCrewAI.from_config("mcp.json") as mcp_crew:
-            agent = Agent(
-                role="Ops Analyst",
-                goal="Correlate Jira and GitHub.",
-                backstory=mcp_crew.backstory("Senior Python automation engineer."),
-                tools=mcp_crew.tools(),
-            )
-    """
+    """CrewAI ``Agent`` and ``Crew`` integration."""
 
     def backstory(
         self,

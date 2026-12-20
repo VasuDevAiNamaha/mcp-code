@@ -103,11 +103,9 @@ class _BridgeConnectionPool:
         except queue.Empty:
             return self._new_connection()
         if conn.sock is not None:
-            try:
+            with contextlib.suppress(OSError):
                 if conn.sock.fileno() != -1:
                     return conn
-            except OSError:
-                pass
             with contextlib.suppress(Exception):
                 conn.close()
         return self._new_connection()
@@ -270,7 +268,6 @@ class BridgeBackend:
             raise ConfigError(
                 f"BridgeBackend({name!r}) requires {ENV_BRIDGE_URL} and {ENV_BRIDGE_TOKEN}."
             )
-        self._timeout = timeout
         self._pool = _BridgeConnectionPool(self._url, timeout=timeout)
         self._tools: list[ToolSpec] | None = None
 

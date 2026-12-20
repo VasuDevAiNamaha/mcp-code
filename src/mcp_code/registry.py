@@ -206,15 +206,18 @@ _ENV_REGISTRY: MCPRegistry | None = None
 
 
 @overload
-def connect() -> MCPRegistry: ...
+def connect() -> MCPRegistry:
+    """Return the active registry."""
 
 
 @overload
-def connect(name: str, /) -> Connector: ...
+def connect(name: str, /) -> Connector:
+    """Return the named connector."""
 
 
 @overload
-def connect(name: str, second: str, /, *more: str) -> tuple[Connector, ...]: ...
+def connect(name: str, second: str, /, *more: str) -> tuple[Connector, ...]:
+    """Return a tuple of named connectors."""
 
 
 def connect(*names: str) -> MCPRegistry | Connector | tuple[Connector, ...]:

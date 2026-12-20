@@ -1,10 +1,4 @@
-"""Centralized security & trust-boundary helpers for environment and path hygiene.
-
-Single source of truth used by ``SubprocessSandbox``, ``DockerSandbox``,
-``ScriptRunner``, ``AgentContext``, ``MCPCodeSandboxBackend``, ``MCPCodeADK``,
-and ``target_from_entry`` so secrets never leak into sandboxes and sandbox-written
-paths can never escape ``scratch_dir``.
-"""
+"""Environment variable filtering and path containment utilities."""
 
 from __future__ import annotations
 
@@ -27,9 +21,7 @@ ENV_RUN_ID = "MCP_CODE_RUN_ID"
 
 _ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-# Minimal cross-platform runtime environment required for Python (DLL loading,
-# sockets, TLS certs, locale, tempfile, venv/editable imports) with ZERO secrets.
-# Explicitly excludes MCP_CODE_CONFIG and any API keys / OAuth / cloud tokens.
+# Standard runtime environment variables required by Python across POSIX and Windows.
 _POSIX_ALLOWLIST: frozenset[str] = frozenset(
     {
         "PATH",
@@ -119,12 +111,12 @@ def resolve_contained_path(
     *,
     container_prefix: str | None = None,
 ) -> Path:
-    """Resolve ``raw_path`` and verify it stays strictly inside ``root``.
+    """Resolve ``raw_path`` and verify it stays within ``root``.
 
-    * If ``container_prefix`` is set (e.g. ``"/scratch"`` for ``DockerSandbox``),
-      paths starting with that POSIX prefix are remapped under ``root`` first.
-    * Resolves ``..`` segments AND symlinks so symlink escapes fail closed.
-    * Raises ``ValueError`` if the resolved path is outside ``root``.
+    If ``container_prefix`` is provided (for example ``"/scratch"``), paths
+    starting with that prefix are remapped under ``root`` before resolution.
+    Resolves ``..`` segments and symlinks, raising ``ValueError`` if the target
+    falls outside ``root``.
     """
     root_resolved = root.resolve()
     raw_str = str(raw_path)
@@ -158,8 +150,7 @@ def resolve_contained_path(
 def write_env_file(path: Path, env: Mapping[str, str]) -> Path:
     """Write ``KEY=VALUE`` lines to ``path`` with owner-only permissions (0600 on POSIX).
 
-    Rejects values containing newlines so a value cannot smuggle extra env entries
-    into ``docker run --env-file``.
+    Raises ``ValueError`` if any key is invalid or any value contains newlines.
     """
     lines: list[str] = []
     for k, v in env.items():

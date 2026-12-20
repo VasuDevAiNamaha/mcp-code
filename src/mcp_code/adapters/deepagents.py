@@ -79,7 +79,7 @@ _VIRTUAL_API_PATH = "/mcp/API.py"
 
 
 def _is_deepagents_backend(backend: Any) -> bool:
-    """Return ``True`` when ``backend`` is a real DeepAgents ``BackendProtocol`` instance."""
+    """Return ``True`` when ``backend`` is an instance of ``deepagents`` ``BackendProtocol``."""
     return _DeepAgentsBackendProtocol is not None and isinstance(
         backend, _DeepAgentsBackendProtocol
     )
@@ -148,7 +148,7 @@ def _sanitize_windows_set_value(key: str, value: str) -> str:
 
 
 def _prefix_env_command(command: str, env: dict[str, str], *, shell: str = "auto") -> str:
-    """Prefix ``command`` with zero-secret bridge env vars for POSIX or Windows shells."""
+    """Prefix ``command`` with bridge environment variable assignments for POSIX or Windows."""
     if not env:
         return command
     for k in env:
@@ -510,17 +510,7 @@ class MCPCodeSandboxBackend(_SandboxBase):
 
 
 class MCPCodeDeepAgent(BaseSDKIntegration):
-    """First-class integration for LangChain ``deepagents``.
-
-    Usage::
-
-        with MCPCodeDeepAgent.from_config("mcp.json") as mcp_da:
-            agent = create_deep_agent(
-                model="anthropic:claude-sonnet-4-5",
-                backend=mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace")),
-                system_prompt=mcp_da.system_prompt("Help triage Sprint 14 blockers."),
-            )
-    """
+    """LangChain ``deepagents`` integration wrapping ``SandboxBackendProtocol`` backends."""
 
     backend_wrapper_cls: type[MCPCodeSandboxBackend] = MCPCodeSandboxBackend
 
@@ -530,10 +520,10 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
         host_override: str | None = None,
         extra_env: dict[str, str] | None = None,
     ) -> dict[str, str]:
-        """Build a zero-secret env dict safe to pass to ``LocalShellBackend(inherit_env=False)``.
+        """Build a filtered environment dict suitable for ``LocalShellBackend(inherit_env=False)``.
 
-        Includes only ``DEFAULT_ENV_ALLOWLIST`` plus the active Python environment's
-        ``PATH`` and this integration's ephemeral host-broker bridge env vars.
+        Includes :data:`DEFAULT_ENV_ALLOWLIST`, the active Python executable
+        directory on ``PATH``, and this integration's broker bridge variables.
         """
         bin_dir = str(Path(sys.executable).parent)
         base = build_clean_env()

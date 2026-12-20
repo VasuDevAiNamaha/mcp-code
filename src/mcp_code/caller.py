@@ -6,7 +6,7 @@ import asyncio
 import copy
 from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol, runtime_checkable
 
 from typing_extensions import Self
 
@@ -17,10 +17,16 @@ from mcp_code.errors import ToolCallError
 from mcp_code.middleware import Middleware, build_chain
 from mcp_code.types import CallRequest, ToolResult, ToolSpec
 
-if TYPE_CHECKING:
-    from mcp_code.connector import Connector
-
 __all__ = ["CallItem", "CallLike", "ErrorPolicy", "FileFormat", "ToolCaller"]
+
+
+@runtime_checkable
+class _ConnectorLike(Protocol):
+    """Structural interface satisfied by :class:`~mcp_code.connector.Connector`."""
+
+    _backend: MCPBackend
+    _loop: LoopThread
+    _middlewares: tuple[Middleware, ...]
 
 
 @dataclass(frozen=True)
@@ -82,7 +88,7 @@ class ToolCaller(PipelineMixin):
 
     def __init__(
         self,
-        target: Connector | MCPBackend,
+        target: _ConnectorLike | MCPBackend,
         calls: Iterable[CallLike] | None = None,
         *,
         loop: LoopThread | None = None,
@@ -90,18 +96,14 @@ class ToolCaller(PipelineMixin):
         max_concurrency: int = 1,
         on_error: ErrorPolicy = "collect",
     ) -> None:
-        from mcp_code.connector import Connector
-
-        if isinstance(target, Connector):
+        if isinstance(target, _ConnectorLike):
             self._backend: MCPBackend = target._backend
             self._loop: LoopThread = loop or target._loop
             self._middlewares: tuple[Middleware, ...] = (*target._middlewares, *middlewares)
-            self._connector: Connector | None = target
         else:
             self._backend = target
             self._loop = loop or LoopThread()
             self._middlewares = tuple(middlewares)
-            self._connector = None
 
         self._calls: tuple[CallItem, ...] = (
             tuple(_normalize_call(c) for c in calls) if calls is not None else ()

@@ -15,17 +15,7 @@ _RESERVED_STATE_KEYS = frozenset({"messages"})
 
 
 class MCPCodeLangGraph(BaseSDKIntegration):
-    """First-class LangChain ``create_agent`` & LangGraph ``StateGraph`` integration.
-
-    Usage::
-
-        with MCPCodeLangGraph.from_config("mcp.json") as mcp_lg:
-            agent = create_agent(
-                model="openai:gpt-4o",
-                tools=mcp_lg.tools(),
-                system_prompt=mcp_lg.system_prompt("You are an engineering ops assistant."),
-            )
-    """
+    """LangChain ``create_agent`` and LangGraph ``StateGraph`` integration."""
 
     def system_prompt(
         self,

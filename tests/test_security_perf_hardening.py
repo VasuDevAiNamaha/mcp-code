@@ -422,16 +422,20 @@ async def test_bridge_keep_alive_dedup_limits_and_scheme_validation(tmp_path: Pa
 
     # On POSIX, verify real AF_UNIX Unix-domain socket broker + BridgeBackend
     if sys.platform != "win32":
-        sock_path = tmp_path / "bridge.sock"
-        with MCPHostBroker(reg, unix_socket=sock_path) as ubroker:
-            assert ubroker.url.startswith("unix://")
-            ubb = BridgeBackend("logs", bridge_url=ubroker.url, token=ubroker.token)
-            try:
-                res = await ubb.call_tool("fetchBig", {})
-                assert res.ok
-                assert len(res.data) == len(payload_2mb)
-            finally:
-                await ubb.aclose()
+        import tempfile
+
+        # macOS AF_UNIX sun_path limit is 104 bytes; pytest's tmp_path can exceed that.
+        with tempfile.TemporaryDirectory(prefix="mcpc-", dir="/tmp") as short_dir:
+            sock_path = Path(short_dir) / "b.sock"
+            with MCPHostBroker(reg, unix_socket=sock_path) as ubroker:
+                assert ubroker.url.startswith("unix://")
+                ubb = BridgeBackend("logs", bridge_url=ubroker.url, token=ubroker.token)
+                try:
+                    res = await ubb.call_tool("fetchBig", {})
+                    assert res.ok
+                    assert len(res.data) == len(payload_2mb)
+                finally:
+                    await ubb.aclose()
 
 
 # --- #26: DeepAgents env security & virtual search ---

@@ -58,7 +58,8 @@ class ToolSearcher(Protocol):
         read_only_only: bool = False,
         exclude_destructive: bool = False,
         top_k: int = 10,
-    ) -> list[SearchMatch]: ...
+    ) -> list[SearchMatch]:
+        """Rank and return up to ``top_k`` matching tools from ``specs``."""
 
 
 class BM25ToolSearcher:

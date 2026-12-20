@@ -59,7 +59,7 @@ class SandboxResult:
 
 @runtime_checkable
 class Sandbox(Protocol):
-    """Minimal protocol for executing a Python script bridged to a host broker."""
+    """Protocol for executing a Python script connected to an :class:`MCPHostBroker`."""
 
     def execute(
         self,
@@ -71,7 +71,8 @@ class Sandbox(Protocol):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
-    ) -> SandboxResult: ...
+    ) -> SandboxResult:
+        """Execute ``code`` connected to ``broker`` and return captured output."""
 
 
 def _decode_stream(data: str | bytes | None) -> str:
@@ -172,19 +173,18 @@ class BaseSandbox(ABC):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
-    ) -> SandboxResult: ...
+    ) -> SandboxResult:
+        """Execute ``code`` connected to ``broker`` and return captured output."""
+        raise NotImplementedError
 
 
 class SubprocessSandbox(BaseSandbox):
-    """Runs Python in a separate OS subprocess bridged to :class:`MCPHostBroker`.
+    """Runs Python in a separate OS subprocess connected to :class:`MCPHostBroker`.
 
-    By default (``inherit_env=False``), strips the child process environment down
-    to :attr:`DEFAULT_ENV_ALLOWLIST` so host API keys, OAuth tokens, and
-    ``MCP_CODE_CONFIG`` never enter the sandbox.
-
-    Pass ``env_allowlist=...`` to customize allowed host keys, or
-    ``inherit_env=True`` (not recommended for untrusted prompts) to inherit the
-    full host environment.
+    By default (``inherit_env=False``), copies only :attr:`DEFAULT_ENV_ALLOWLIST`
+    from the host environment plus the broker bridge variables. Pass
+    ``env_allowlist`` to customize allowed keys or ``inherit_env=True`` to pass
+    through the full host environment.
     """
 
     DEFAULT_ENV_ALLOWLIST: ClassVar[frozenset[str]] = DEFAULT_ENV_ALLOWLIST
@@ -259,19 +259,14 @@ class SubprocessSandbox(BaseSandbox):
 
 
 class DockerSandbox(BaseSandbox):
-    """Hardened Docker container sandbox bridged to :class:`MCPHostBroker`.
+    """Docker container sandbox connected to :class:`MCPHostBroker`.
 
-    Security hardening enabled by default:
-    * ``--cap-drop=ALL`` and ``--security-opt=no-new-privileges:true``
-    * ``--read-only`` root filesystem with bounded ``--tmpfs /tmp``
-    * ``--pids-limit`` (default ``64``), ``--memory``, and ``--cpus``
-    * Non-root ``--user`` (default ``"65534:65534"``)
-    * Secrets passed via a mode-``0600`` ``--env-file`` (never in ``ps aux`` argv)
-    * Deterministic ``--name`` + ``docker rm -f`` cleanup on timeout (no orphans)
-    * When ``broker`` runs on a Unix-domain socket (``unix_socket``), mounts the
-      socket and runs with ``--network=none`` (zero outbound internet!)
-    * Optionally bind-mounts ``mcp_code`` read-only into ``/opt/mcp_code_pkg`` so
-      vanilla ``python:3.12-slim`` images work out of the box.
+    Configures containers with dropped Linux capabilities, ``no-new-privileges``,
+    a read-only root filesystem with a bounded ``/tmp`` tmpfs, PID/memory/CPU
+    limits, a non-root user, a mode-``0600`` ``--env-file``, and forced container
+    removal on timeout. Uses ``--network=none`` over a mounted socket when
+    ``broker`` binds a Unix-domain socket, and optionally bind-mounts
+    ``mcp_code`` read-only into ``/opt/mcp_code_pkg``.
     """
 
     container_scratch_prefix: ClassVar[str | None] = "/scratch"
@@ -435,7 +430,6 @@ class DockerSandbox(BaseSandbox):
                 exit_code=proc.returncode,
             )
         except subprocess.TimeoutExpired as exc:
-            # Kill and remove the container so runaway code is never orphaned on the host.
             with contextlib.suppress(Exception):
                 subprocess.run(  # noqa: S603
                     ["docker", "rm", "-f", container_name],  # noqa: S607
@@ -619,12 +613,10 @@ class MontySandbox(BaseSandbox):
 
 
 class InProcessSandbox(BaseSandbox):
-    """Fast in-process sandbox for trusted local scripts and unit tests.
+    """In-process sandbox for trusted local scripts and tests.
 
-    Scopes :class:`AgentContext` via ``ContextVar`` for thread/task isolation and
-    enforces ``timeout_seconds`` via a daemon worker thread (note: CPython threads
-    cannot be forcibly terminated; use :class:`SubprocessSandbox`,
-    :class:`DockerSandbox`, or :class:`MontySandbox` for hard OS-level kills).
+    Isolates :class:`AgentContext` per execution via ``ContextVar`` and runs
+    scripts on a daemon worker thread bounded by ``timeout_seconds``.
     """
 
     def execute(

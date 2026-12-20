@@ -160,7 +160,7 @@ class BaseSDKIntegration:
         return list(self.runner.broker.trace.records)
 
     def broker_env(self, *, host_override: str | None = None) -> dict[str, str]:
-        """Return zero-secret bridge env vars for external sandboxes."""
+        """Return bridge URL and bearer token environment variables for external sandboxes."""
         return self.runner.broker.sandbox_env(host_override=host_override)
 
     def _should_use_progressive_search(self) -> bool:

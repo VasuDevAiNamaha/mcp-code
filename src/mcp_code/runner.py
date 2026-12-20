@@ -46,19 +46,14 @@ def _format_connector_summary(registry: MCPRegistry) -> str:
 
 
 class ScriptRunner:
-    """Executes agent-written Python scripts inside a pluggable :class:`Sandbox`.
+    """Executes Python scripts inside a pluggable :class:`Sandbox`.
 
-    * Defaults to :class:`InProcessSandbox` when ``sandbox`` is omitted for fast
-      local execution; pass :class:`SubprocessSandbox`, :class:`DockerSandbox`,
-      or :class:`MontySandbox` for isolated execution.
-    * Allocates a unique physical attempt directory per ``run()`` invocation so
-      retrying with the same logical ``run_id`` never loads stale side-channel
-      envelopes from a previous attempt.
-    * Validates all artifact paths loaded from ``envelope.json`` against
-      ``scratch_dir`` so sandboxed code cannot trick host adapters into reading
-      arbitrary host files.
-    * Correlates ``Trace`` records strictly by per-attempt ``run_id`` so
-      concurrent ``run()`` calls never bleed traces into each other.
+    Defaults to :class:`InProcessSandbox` when ``sandbox`` is omitted; pass
+    :class:`SubprocessSandbox`, :class:`DockerSandbox`, or :class:`MontySandbox`
+    for isolated execution. Each ``run()`` allocates an isolated attempt
+    directory, validates returned artifact paths against ``scratch_dir``,
+    correlates trace records by attempt ID, and applies
+    :class:`ContextBudgetGuard` to model-facing outputs.
     """
 
     def __init__(
@@ -117,10 +112,11 @@ class ScriptRunner:
         if self._broker_host is not None:
             return self._broker_host, None
         if isinstance(self.sandbox, DockerSandbox):
-            # Prefer AF_UNIX socket on POSIX (lets DockerSandbox run with --network=none!),
-            # falling back to 0.0.0.0 on Windows where Docker Desktop uses host.docker.internal.
             if os.name != "nt" and hasattr(socket, "AF_UNIX"):
-                sock_path = Path(tempfile.gettempdir()) / f"mcp-code-{uuid.uuid4().hex[:12]}.sock"
+                sock_name = f"mcpc-{uuid.uuid4().hex[:12]}.sock"
+                sock_path = Path(tempfile.gettempdir()) / sock_name
+                if len(str(sock_path).encode("utf-8")) > 96:
+                    sock_path = Path("/tmp") / sock_name  # noqa: S108
                 return "127.0.0.1", sock_path
             return "0.0.0.0", None  # noqa: S104
         return "127.0.0.1", None
@@ -282,8 +278,6 @@ class ScriptRunner:
         """Execute ``code`` in the configured :class:`Sandbox` and return an envelope."""
         logical_id = run_id or uuid.uuid4().hex[:10]
         safe_logical = _SAFE_RUN_ID_RE.sub("_", logical_id)[:40] or "run"
-        # Unique physical attempt ID prevents retries reusing the same `run_id`
-        # from loading stale envelope.json files and isolates concurrent traces.
         attempt_id = f"{safe_logical}_{uuid.uuid4().hex[:8]}"
         run_dir = self.scratch_dir / f"run_{attempt_id}"
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -351,7 +345,6 @@ def _load_side_channel(
                     container_prefix=container_scratch_prefix,
                 )
             except ValueError:
-                # Reject paths / symlinks escaping scratch_dir (blocks host file exfiltration).
                 continue
             final_path = str(safe_path)
         else:

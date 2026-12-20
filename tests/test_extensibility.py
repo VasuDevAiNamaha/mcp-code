@@ -158,9 +158,10 @@ def test_base_sdk_integration_subclass_and_from_config(tmp_path: Path) -> None:
         assert len(custom.trace) == 1
 
     # Verify MCPCodeLangGraph also works WITHOUT `with` (lazy broker + trace + explicit close)
+    import contextlib
+
     pytest.importorskip("langchain_core")
-    mcp_lg = MCPCodeLangGraph.from_config(cfg, scratch_dir=tmp_path)
-    try:
+    with contextlib.closing(MCPCodeLangGraph.from_config(cfg, scratch_dir=tmp_path)) as mcp_lg:
         tools = mcp_lg.tools(inline_api=True)
         assert len(tools) == 1
         assert "class Workspace:" in tools[0].description
@@ -169,5 +170,3 @@ def test_base_sdk_integration_subclass_and_from_config(tmp_path: Path) -> None:
         )
         assert '"words": 4' in content
         assert len(mcp_lg.trace) == 1
-    finally:
-        mcp_lg.close()

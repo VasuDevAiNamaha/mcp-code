@@ -132,13 +132,12 @@ def _extract_exception_summary(stderr: str, max_len: int = 160) -> str | None:
 
 
 class ContextBudgetGuard:
-    """Prevents context rot by auto-evicting oversized outputs to a scratch file.
+    """Enforces character budgets on model-facing execution outputs.
 
-    Applies ``max_chars`` independently to each model-facing text channel
-    (``llm_content``, ``stdout``, and ``stderr``): any channel exceeding
-    ``max_chars`` is replaced with a bounded head/tail preview (preserving the
-    exception type and truncation indicator for ``stderr``) and optionally
-    offloaded to ``scratch_dir`` as an :class:`ArtifactRef`.
+    Checks ``llm_content``, ``stdout``, and ``stderr`` independently against
+    ``max_chars``. Any channel exceeding the budget is replaced with a bounded
+    head/tail preview (preserving the trailing exception summary for ``stderr``)
+    and optionally written to ``scratch_dir`` as an :class:`ArtifactRef`.
     """
 
     def __init__(

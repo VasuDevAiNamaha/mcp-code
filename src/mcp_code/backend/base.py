@@ -17,11 +17,14 @@ class MCPBackend(Protocol):
 
     name: str
 
-    async def list_tools(self) -> list[ToolSpec]: ...
+    async def list_tools(self) -> list[ToolSpec]:
+        """Return the tool specifications exposed by this backend."""
 
-    async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult: ...
+    async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult:
+        """Invoke ``name`` with ``arguments`` and return a normalized result."""
 
-    async def aclose(self) -> None: ...
+    async def aclose(self) -> None:
+        """Release underlying connections and background resources."""
 
 
 class BaseBackend(ABC):
@@ -38,10 +41,14 @@ class BaseBackend(ABC):
         self.name = name
 
     @abstractmethod
-    async def list_tools(self) -> list[ToolSpec]: ...
+    async def list_tools(self) -> list[ToolSpec]:
+        """Return the tool specifications exposed by this backend."""
+        raise NotImplementedError
 
     @abstractmethod
-    async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult: ...
+    async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult:
+        """Invoke ``name`` with ``arguments`` and return a normalized result."""
+        raise NotImplementedError
 
     async def aclose(self) -> None:
         return None

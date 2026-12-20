@@ -1,17 +1,10 @@
-"""Host-side zero-secret MCP Broker daemon for sandboxed Python execution.
+"""Host-side authenticated HTTP/1.1 MCP broker for sandboxed Python execution.
 
-Runs inside the trusted host process alongside :class:`~mcp_code.MCPRegistry`
-and exposes a tiny authenticated HTTP/1.1 JSON API over ``127.0.0.1`` (TCP),
-a container-reachable host interface, or a local Unix-domain socket (``AF_UNIX``).
-
-Sandboxed scripts (subprocess, Docker, Monty, DeepAgents ``SandboxBackendProtocol``,
-Google ADK ``BaseCodeExecutor``, E2B/Modal) receive **only** ephemeral bridge vars:
-
-* ``MCP_CODE_BRIDGE_URL``   — e.g. ``http://127.0.0.1:54321`` or ``unix:///path/to/bridge.sock``
-* ``MCP_CODE_BRIDGE_TOKEN`` — per-session random bearer token
-
-All real base-SDK MCP sessions, OAuth credentials, :class:`PolicyGate` budgets,
-:class:`CacheMiddleware`, and :class:`Trace` audit logs stay strictly on the host.
+Runs in the host process alongside :class:`~mcp_code.MCPRegistry` and exposes a
+JSON API over TCP loopback, a container-reachable interface, or a Unix-domain
+socket (``AF_UNIX``). Sandboxed scripts receive only ``MCP_CODE_BRIDGE_URL`` and
+``MCP_CODE_BRIDGE_TOKEN``, keeping MCP sessions, credentials, and host
+middlewares inside the host process.
 """
 
 from __future__ import annotations
@@ -47,8 +40,7 @@ __all__ = [
     "MCPHostBroker",
 ]
 
-# Above this threshold, omit duplicate raw `text` when `data` is already parsed JSON
-# so large multi-MB payloads are not serialized twice on the wire.
+# Omit duplicate `text` above this byte size when `data` holds the parsed JSON payload.
 _DUPLICATE_TEXT_OMIT_BYTES = 65_536
 
 
@@ -102,9 +94,7 @@ class _PayloadTooLargeError(ValueError):
 
 if sys.platform != "win32":
 
-    class _ThreadingUnixHTTPServer(  # type: ignore[misc]
-        socketserver.ThreadingMixIn, socketserver.UnixStreamServer
-    ):
+    class _ThreadingUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         daemon_threads = True
         allow_reuse_address = True
 
@@ -113,17 +103,11 @@ else:  # pragma: no cover - Windows does not expose socketserver.UnixStreamServe
 
 
 class MCPHostBroker:
-    """Trusted host HTTP/1.1 JSON bridge exposing an :class:`MCPRegistry` to any sandbox.
+    """Host HTTP/1.1 JSON bridge exposing an :class:`MCPRegistry` to sandboxes.
 
-    Supports both TCP loopback/gateway binding (``host``/``port``) and Unix-domain
-    sockets (``unix_socket``) with persistent HTTP/1.1 keep-alive, request-size limits,
+    Supports TCP (``host``/``port``) and Unix-domain socket (``unix_socket``)
+    transports with persistent keep-alive connections, request size limits,
     and per-run trace correlation.
-
-    Usage::
-
-        with MCPHostBroker(registry, policy=PolicyGate(max_calls=30)) as broker:
-            env = broker.sandbox_env()
-            # Pass `env` to subprocess, Docker, DeepAgents sandbox, ADK executor, etc.
     """
 
     def __init__(
@@ -186,7 +170,7 @@ class MCPHostBroker:
         host_override: str | None = None,
         unix_socket_override: str | None = None,
     ) -> dict[str, str]:
-        """Return the minimal zero-secret env vars to inject into a sandbox."""
+        """Return the bridge URL and bearer token environment variables."""
         if unix_socket_override is not None:
             base_url = f"unix://{unix_socket_override}"
         elif self._unix_socket is not None:
@@ -236,14 +220,33 @@ class MCPHostBroker:
                 expected = f"Bearer {broker.token}"
                 return hmac.compare_digest(auth, expected)
 
-            def _send_json(self, status: int, body: Mapping[str, Any]) -> None:
+            def _send_json(
+                self,
+                status: int,
+                body: Mapping[str, Any],
+                *,
+                close: bool = False,
+            ) -> None:
                 raw = json.dumps(body, default=str, ensure_ascii=False).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
-                self.send_header("Connection", "keep-alive")
+                self.send_header("Connection", "close" if close else "keep-alive")
                 self.end_headers()
                 self.wfile.write(raw)
+                self.wfile.flush()
+                if close:
+                    self.close_connection = True
+                    # Half-close write side and drain bounded input so the client reads the error.
+                    with contextlib.suppress(OSError):
+                        self.connection.shutdown(socket.SHUT_WR)
+                        self.connection.settimeout(0.1)
+                        remaining = 65_536
+                        while remaining > 0:
+                            chunk = self.connection.recv(min(8192, remaining))
+                            if not chunk:
+                                break
+                            remaining -= len(chunk)
 
             def _read_json(self) -> dict[str, Any]:
                 raw_len = self.headers.get("Content-Length", "0")
@@ -296,8 +299,11 @@ class MCPHostBroker:
                 try:
                     body = self._read_json()
                 except _PayloadTooLargeError as exc:
-                    self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": str(exc)})
-                    self.close_connection = True
+                    self._send_json(
+                        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                        {"error": str(exc)},
+                        close=True,
+                    )
                     return
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"invalid request: {exc}"})
