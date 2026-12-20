@@ -15,6 +15,7 @@ Write your own in a few lines::
 from __future__ import annotations
 
 import asyncio
+import fnmatch
 import inspect
 import json
 import time
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from mcp_code.errors import PolicyViolation
-from mcp_code.types import CallRequest, ToolCallRecord, ToolResult
+from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, to_snake
 
 __all__ = [
     "BaseMiddleware",
@@ -181,6 +182,7 @@ class Trace:
                     duration_ms=(time.perf_counter() - start) * 1000,
                     error=f"{type(exc).__name__}: {exc}",
                     dry_run=False,
+                    run_id=request.run_id,
                 )
             )
             raise
@@ -193,6 +195,7 @@ class Trace:
                 duration_ms=(time.perf_counter() - start) * 1000,
                 error=result.error,
                 dry_run=bool(result.meta.get("dry_run")),
+                run_id=request.run_id,
             )
         )
         return result
@@ -265,17 +268,19 @@ class CacheMiddleware:
 
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
         is_read_only = bool(request.spec is not None and request.spec.read_only)
-        if not is_read_only:
-            result = await call_next(request)
-            if self.invalidate_on_write:
-                async with self._lock:
-                    self.clear(server=request.server)
-            if self.read_only_only:
-                return result
-        key = self._make_key(request)
-        now = time.monotonic()
+        # Explicit writes (spec.read_only is False) are never served from cache when
+        # invalidate_on_write=True; unannotated tools (spec.read_only is None) or
+        # non-read-only tools with read_only_only=False & invalidate_on_write=False
+        # are checked BEFORE dispatching so call_next runs at most once per request.
+        is_explicit_write = request.spec is not None and request.spec.read_only is False
+        should_invalidate = self.invalidate_on_write and not is_read_only
+        cacheable = is_read_only or (
+            not self.read_only_only and not (is_explicit_write and self.invalidate_on_write)
+        )
 
-        if is_read_only or not self.read_only_only:
+        key = self._make_key(request) if cacheable else None
+        if cacheable and key is not None:
+            now = time.monotonic()
             async with self._lock:
                 entry = self._store.get(key)
                 if entry is not None:
@@ -288,7 +293,12 @@ class CacheMiddleware:
                 self.misses += 1
 
         result = await call_next(request)
-        if result.ok and (is_read_only or not self.read_only_only):
+
+        if should_invalidate:
+            async with self._lock:
+                self.clear(server=request.server)
+
+        if result.ok and cacheable and key is not None:
             async with self._lock:
                 self._store[key] = (time.monotonic(), result)
                 self._store.move_to_end(key)
@@ -345,13 +355,44 @@ class PolicyGate:
         """No call, write, or destructive limits."""
         return cls()
 
+    def reset(self) -> None:
+        """Reset call and write counters (useful across independent runs)."""
+        self.calls = 0
+        self.writes = 0
+
+    @staticmethod
+    def _matches(server: str, tool: str, patterns: set[str]) -> bool:
+        """Match raw name, ``snake_case`` name, ``server.tool``, and glob patterns."""
+        snake = to_snake(tool)
+        candidates = (
+            tool,
+            snake,
+            f"{server}.{tool}",
+            f"{server}.{snake}",
+        )
+        for pat in patterns:
+            if pat in candidates:
+                return True
+            if any(ch in pat for ch in "*?["):
+                if any(fnmatch.fnmatchcase(c, pat) for c in candidates):
+                    return True
+                continue
+            # Also match symmetrically when the pattern itself uses camelCase vs snake_case
+            if "." in pat:
+                pat_srv, pat_tool = pat.split(".", 1)
+                if pat_srv == server and to_snake(pat_tool) == snake:
+                    return True
+            elif to_snake(pat) == snake:
+                return True
+        return False
+
     def check(self, request: CallRequest) -> str | None:
         """Return a denial reason string, or ``None`` if allowed. Override in subclasses."""
         spec = request.spec
-        if request.tool in self.deny:
-            return f"tool {request.tool!r} is denied by policy"
-        if self.allow is not None and request.tool not in self.allow:
-            return f"tool {request.tool!r} is not in the allow-list"
+        if self.deny and self._matches(request.server, request.tool, self.deny):
+            return f"tool {request.server}.{request.tool!r} is denied by policy"
+        if self.allow is not None and not self._matches(request.server, request.tool, self.allow):
+            return f"tool {request.server}.{request.tool!r} is not in the allow-list"
         if not self.allow_destructive and spec is not None and spec.destructive:
             return f"tool {request.tool!r} is destructive and destructive tools are disabled"
         if self.max_calls is not None and self.calls >= self.max_calls:
