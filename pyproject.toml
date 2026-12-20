@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25", "hatch-vcs>=0.4"]
+requires = ["hatchling>=1.33.0", "hatch-vcs>=0.5.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -63,7 +63,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "pytest-cov>=5.0",
     "pytest-timeout>=2.3",
-    "ruff>=0.8",
+    "ruff>=0.17.8",
     "mypy>=1.13",
     "pre-commit>=4.0",
 ]
