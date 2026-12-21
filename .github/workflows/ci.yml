@@ -25,8 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
       - name: Export locked runtime dependencies & audit CVEs
         run: |
           uv export --frozen --no-dev --no-emit-project --quiet -o requirements-audit.txt
@@ -82,9 +80,9 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   test-macos:
-    name: Test (macos-14, py3.12)
+    name: Test (macos-latest, py3.12)
     if: github.event_name != 'pull_request'
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
