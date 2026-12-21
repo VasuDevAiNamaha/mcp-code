@@ -19,13 +19,18 @@ env:
   FORCE_COLOR: "1"
 
 jobs:
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
+  dependency-audit:
+    name: Dependency vulnerability audit (pip-audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Export locked runtime dependencies & audit CVEs
+        run: |
+          uv export --frozen --no-dev --no-emit-project --quiet -o requirements-audit.txt
+          uvx pip-audit --no-deps --disable-pip -r requirements-audit.txt
 
   lint:
     name: Lint & format
