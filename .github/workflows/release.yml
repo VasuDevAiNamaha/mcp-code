@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_FROZEN: "1"
+
 jobs:
   build:
     name: Build & attest distribution
@@ -26,8 +29,23 @@ jobs:
           uv run --python 3.12 ruff check .
           uv run --python 3.12 mypy
           uv run --python 3.12 pytest -q
+      - name: Verify clean git tree before build
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "ERROR: Working tree is dirty before build (would corrupt hatch-vcs version):"
+            git status --short
+            exit 1
+          fi
       - name: Build sdist and wheel
         run: uv build
+      - name: Verify built distribution version matches release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          EXPECTED="${GITHUB_REF_NAME#v}"
+          echo "Expecting exact distribution version: ${EXPECTED}"
+          ls -la dist/
+          test -f "dist/mcp_code-${EXPECTED}-py3-none-any.whl"
+          test -f "dist/mcp_code-${EXPECTED}.tar.gz"
       - name: Check package metadata & PyPI README
         run: uvx twine check --strict dist/*
       - name: Generate SHA-256 checksums
