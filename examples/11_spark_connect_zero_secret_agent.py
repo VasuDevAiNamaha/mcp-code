@@ -149,11 +149,11 @@ def run_deterministic_spark_poc(
     scratch: Path,
 ) -> None:
     """Verify real Spark 4.x aggregation, zero secret leakage, and live SparkPolicyGate blocks."""
-    host_secret = "dapi_live_host_secret_never_in_sandbox_98765"
+    demo_upstream_token = "demo-upstream-bearer-token-98765"
     reg = MCPRegistry().add_backend(backend)
     ext = SparkExtension.from_remote(
         endpoint,
-        token=host_secret,
+        token=demo_upstream_token,
         use_ssl=False,
         policy=SparkPolicyGate(
             read_only=True,
@@ -176,7 +176,7 @@ def run_deterministic_spark_poc(
 import os
 from pyspark.sql import functions as F
 
-secret_leaked = any("dapi_live_host_secret" in v for v in os.environ.values())
+token_present = any("demo-upstream-bearer-token" in v for v in os.environ.values())
 ds = lakehouse.list_datasets().unwrap()[0]
 targets = lakehouse.get_region_targets().unwrap()
 
@@ -221,7 +221,7 @@ ctx.register_handle(
     schema=ds["columns"],
 )
 ctx.return_result({
-    "secret_leaked": secret_leaked,
+    "sandbox_env_isolated": not token_present,
     "summary": summary,
     "targets_loaded": len(targets),
     "blocked": blocked,
@@ -231,11 +231,11 @@ ctx.return_result({
         assert env.ok, env.stderr
         out = env.llm_content
         print("=== Part 1: Live Apache Spark 4.0 Connect + Host SparkPolicyGate Proof ===")
-        print(f"  Upstream secret leaked into sandbox: {out['secret_leaked']}")
+        print(f"  Sandbox env isolated from upstream credentials: {out['sandbox_env_isolated']}")
         print(f"  50,000-row Spark aggregation: {out['summary']}")
         for k, v in out["blocked"].items():
             print(f"  Policy block [{k}]: {v}")
-        assert out["secret_leaked"] is False
+        assert out["sandbox_env_isolated"] is True
         assert out["summary"] == truth, f"Mismatch:\n got={out['summary']}\n exp={truth}"
         for k, v in out["blocked"].items():
             assert v != "NOT_BLOCKED", f"Expected SparkPolicyGate to block {k}!"
@@ -270,7 +270,7 @@ def run_live_llm_spark_poc(
     reg = MCPRegistry().add_backend(backend)
     ext = SparkExtension.from_remote(
         endpoint,
-        token="dapi_live_host_secret_never_in_sandbox_98765",
+        token="demo-upstream-bearer-token-98765",
         use_ssl=False,
         policy=SparkPolicyGate(
             read_only=True,
