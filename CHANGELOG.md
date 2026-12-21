@@ -7,16 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-21
+## [1.0.0] - 2026-12-21
 
-Pluggable `RuntimeExtension` architecture, `DataHandle` / host-side `SpillMiddleware` data plane, Tier-1 `DuckDBExtension` (ZSTD Parquet), and Tier-2 zero-JVM `SparkExtension` (`SparkConnectProxy` + `SparkPolicyGate`).
+First stable `v1.0.0` production release of **`mcp-code`** — adding the pluggable `RuntimeExtension` architecture, `DataHandle` / host-side `SpillMiddleware` data plane, Tier-1 `DuckDBExtension` (ZSTD Parquet), Tier-2 zero-JVM `SparkExtension` (`SparkConnectProxy` + `SparkPolicyGate`), cross-OS `DockerSandbox` hardening, and a comprehensive PyPI & MkDocs user guide.
 
 ### Added
 - **Full-Lifecycle `RuntimeExtension` & Safe `entry_points` Loader (`extensions.py`, #37):** Added `RuntimeExtension` protocol, `BaseRuntimeExtension`, `discover_extension_factories()`, `load_extension()`, and `load_extensions_from_config()` resolving strictly installed `mcp_code.extensions` entry points with host-only `${ENV_VAR}` expansion. Wired into `ScriptRunner`, all 4 sandboxes (including multi-socket `--network=none` `DockerSandbox` and `MontySandbox` host callbacks), and `BaseSDKIntegration`.
-- **Generalized `ArtifactRef` / `DataHandle`, `ArtifactInspector`, & Host `SpillStore` (`envelope.py`, `context.py`, `spill.py`, `middleware.py`, #37):** Added `uri`, `kind`, `row_count`, `metadata`, `ctx.register_handle()`, strict `file://` containment + URI-scheme allowlisting, pluggable `ArtifactInspector` and `FileSink` format writers, `LocalJsonlSpillStore`, `SpillMiddleware`, and `build_data_manifest()`.
-- **Tier-1 `mcp_code.ext.duckdb` (`mcp-code[duckdb]` / `mcp-code[data]`, #38):** Added `DuckDBExtension`, `ParquetSpillStore` (ZSTD Parquet via zero-copy `pyarrow` with pure DuckDB 2.x relational fallback), footer-only `inspect_parquet()`, hardened `create_duckdb_connection()` (`memory_limit`, `temp_directory`, `allowed_directories`, `enable_external_access=false`, `lock_configuration=true`), `load_handle()`, `format="parquet"` on `FileSink`, and row-capped `sql()` / `load_view()` callbacks for `MontySandbox`.
-- **Tier-2 Zero-JVM `mcp_code.ext.spark` (`mcp-code[spark]`, #39):** Added `SparkExtension` (with `from_databricks`, `from_emr`, `from_remote` presets and `external_proxy_url` / direct gateway modes), zero-secret host `SparkConnectProxy` (TCP & `AF_UNIX`), unbypassable host `SparkPolicyGate` (Protobuf 5–7 plan inspection, read-only/UDF/cross-join/table/path/compressed-plan guards, Arrow `.collect()` ceilings + opt-in spill, and `InterruptRequest(INTERRUPT_TYPE_TAG)` on timeout), `RemoteStageSpillStore`, and `load_spark_handle()`.
-- **Data & Compute Extensions Guide (`docs/guides/data-extensions.md`):** End-to-end documentation for `DuckDBExtension`, `SparkExtension`, `SparkPolicyGate`, and custom `BaseRuntimeExtension` authoring.
+- **Generalized `ArtifactRef` / `DataHandle`, `ArtifactInspector`, & Host `SpillStore` (`envelope.py`, `context.py`, `spill.py`, `middleware.py`, #37):** Added `uri`, `kind`, `row_count`, `metadata` (with cross-OS `relative_path`), `ctx.register_handle()`, strict `file://` containment + URI-scheme allowlisting, pluggable `ArtifactInspector` and `FileSink` format writers, `LocalJsonlSpillStore`, `SpillMiddleware`, and `build_data_manifest()`.
+- **Tier-1 `mcp_code.ext.duckdb` (`mcp-code[duckdb]` / `mcp-code[data]`, #38, #40):** Added `DuckDBExtension`, `ParquetSpillStore` (ZSTD Parquet via zero-copy `pyarrow` with pure DuckDB 2.x relational fallback), footer-only `inspect_parquet()`, hardened `create_duckdb_connection()` (`memory_limit`, `temp_directory`, `allowed_directories`, `enable_external_access=false`, `lock_configuration=true`), `load_handle()` with cross-OS host-to-container path resolution, child-process `format="parquet"` `FileSink` & `.parquet` inspector registration, `atexit` cleanup, and row-capped `sql()` / `load_view()` callbacks for `MontySandbox`.
+- **Tier-2 Zero-JVM `mcp_code.ext.spark` (`mcp-code[spark]`, #39, #40):** Added `SparkExtension` (with `from_databricks`, `from_emr`, `from_remote` presets, `enable_monty_sql` support, and `external_proxy_url` / direct gateway modes), zero-secret host `SparkConnectProxy` (TCP & `AF_UNIX`), unbypassable host `SparkPolicyGate` (Protobuf 5–7 plan inspection, read-only/UDF/cross-join/table/path/compressed-plan guards, Arrow `.collect()` ceilings + opt-in spill, and `InterruptRequest(INTERRUPT_TYPE_TAG)` on timeout), `atexit` session shutdown, `RemoteStageSpillStore`, and `load_spark_handle()`.
+- **Production Documentation & Runnable PoC Examples (`README.md`, `docs/guides/data-extensions.md`, `examples/10–12`):** Rewrote `README.md` into a complete PyPI user guide covering all sandboxes, all 4 agent frameworks, BM25 search, DuckDB, Spark Connect, middleware, auth, and custom extensions, and added live runnable examples `10_duckdb_parquet_spill_agent.py`, `11_spark_connect_zero_secret_agent.py`, and `12_custom_extension_and_contracts.py`.
+
+### Fixed
+- **Cross-OS `DockerSandbox` Prelude & Extension Propagation (`sandbox.py`, `adapters/deepagents.py`, #40):** Emitted POSIX `/scratch` prelude paths on Windows hosts targeting Linux Docker containers, resolved host-spilled handles inside Docker via `relative_path`, registered `atexit` cleanup for Spark/DuckDB child sessions, and propagated extension `sandbox_env()` and `prompt_docs()` through `MCPCodeDeepAgent`.
 
 ## [0.2.2] - 2026-12-21
 
@@ -131,8 +134,8 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/byvasu/mcp-code/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/byvasu/mcp-code/compare/v0.2.2...v0.3.0
+[Unreleased]: https://github.com/byvasu/mcp-code/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/byvasu/mcp-code/compare/v0.2.2...v1.0.0
 [0.2.2]: https://github.com/byvasu/mcp-code/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/byvasu/mcp-code/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/byvasu/mcp-code/compare/v0.1.4...v0.2.0

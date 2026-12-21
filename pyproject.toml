@@ -5,15 +5,27 @@ build-backend = "hatchling.build"
 [project]
 name = "mcp-code"
 dynamic = ["version"]
-description = "Execute typed MCP tool calls directly from sandboxed Python with host-side authentication, pluggable sandboxes, and native agent framework adapters."
+description = "Turn any MCP server into a typed, sandboxed Python coding interface with host-side authentication, pluggable sandboxes, native agent SDK adapters, and tiered DuckDB & Spark Connect extensions."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "VasuTech01", email = "vasu242001@gmail.com" }]
 requires-python = ">=3.10"
-keywords = ["mcp", "model-context-protocol", "agents", "llm", "code-mode", "tools", "sdk"]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "agents",
+    "llm",
+    "code-mode",
+    "tools",
+    "sdk",
+    "sandbox",
+    "duckdb",
+    "spark",
+    "langgraph",
+]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",

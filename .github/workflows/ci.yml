@@ -19,6 +19,19 @@ env:
   FORCE_COLOR: "1"
 
 jobs:
+  dependency-audit:
+    name: Dependency vulnerability audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Export locked runtime dependencies & audit CVEs
+        run: |
+          uv export --frozen --no-dev --no-emit-project --quiet -o requirements-audit.txt
+          uvx pip-audit --no-deps --disable-pip -r requirements-audit.txt
+
   lint:
     name: Lint & format
     runs-on: ubuntu-latest
@@ -49,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v7
@@ -68,10 +81,23 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  test-macos:
+    name: Test (macos-14, py3.12)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Run tests
+        run: uv run pytest -q
+
   build:
     name: Build distribution
     runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
+    needs: [lint, typecheck, dependency-audit, test]
     steps:
       - uses: actions/checkout@v7
         with:

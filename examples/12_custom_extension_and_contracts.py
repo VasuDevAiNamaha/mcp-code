@@ -1,6 +1,6 @@
 """Example 12: Custom Enterprise Extension, Contracts & Custom SDK Integration.
 
-Demonstrates every extensibility hook in ``mcp-code`` v0.3.0 with **zero API keys**
+Demonstrates every extensibility hook in ``mcp-code`` v1.0.0 with **zero API keys**
 and **zero external services**:
 
 1. Custom :class:`~mcp_code.BaseBackend` (virtual enterprise warehouse catalog).

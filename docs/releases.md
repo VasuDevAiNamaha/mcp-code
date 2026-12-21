@@ -1,12 +1,13 @@
 # Releases
 
-## `v0.3.0` — 2026-12-21
+## `v1.0.0` — 2026-12-21
 
-Pluggable `RuntimeExtension` system, `DataHandle` / host-side `SpillStore` data plane, Tier-1 `DuckDBExtension` (ZSTD Parquet), and Tier-2 zero-JVM `SparkExtension` (`SparkConnectProxy` + `SparkPolicyGate`).
+First stable **`v1.0.0`** production release of `mcp-code` — pluggable `RuntimeExtension` system, `DataHandle` / host-side `SpillStore` data plane, Tier-1 `DuckDBExtension` (ZSTD Parquet), Tier-2 zero-JVM `SparkExtension` (`SparkConnectProxy` + `SparkPolicyGate`), cross-OS `DockerSandbox` hardening, and complete PyPI & MkDocs guides.
 
 - **Core `RuntimeExtension` & Data-Plane Contracts ([#37](https://github.com/byvasu/mcp-code/pull/37)):** Zero-dependency `RuntimeExtension` / `BaseRuntimeExtension` lifecycle hooks across `ScriptRunner`, all 4 sandboxes (multi-socket `--network=none` Docker & `MontySandbox` host callbacks), and all 4 SDK adapters; safe `mcp_code.extensions` entry-point loading from `mcp.json`; generalized `ArtifactRef` (`DataHandle`) + `ctx.register_handle()`; pluggable `ArtifactInspector`, extensible `FileSink`, and host-side `SpillMiddleware`.
-- **Tier-1 `mcp_code.ext.duckdb` (`mcp-code[duckdb]` / `mcp-code[data]`, [#38](https://github.com/byvasu/mcp-code/pull/38)):** Automatic host-side ZSTD Parquet spilling (`ParquetSpillStore`), footer-only `inspect_parquet()`, hardened directory-locked & memory-capped DuckDB 2.x connections (`db` + `load_handle()`), and row-capped `sql()` host callbacks for `MontySandbox`.
-- **Tier-2 Zero-JVM `mcp_code.ext.spark` (`mcp-code[spark]`, [#39](https://github.com/byvasu/mcp-code/pull/39)):** Thin `pyspark-client` (~1.5 MB, no JVM) routed through host-side `SparkConnectProxy` (TCP & `AF_UNIX`, zero secrets in sandbox) and `SparkPolicyGate` (read-only, UDF/cross-join/table/path guards, Arrow collect ceiling + optional spill, timeout `InterruptRequest`), plus `RemoteStageSpillStore` and Databricks / EMR / Remote presets.
+- **Tier-1 `mcp_code.ext.duckdb` (`mcp-code[duckdb]` / `mcp-code[data]`, [#38](https://github.com/byvasu/mcp-code/pull/38), [#40](https://github.com/byvasu/mcp-code/pull/40)):** Automatic host-side ZSTD Parquet spilling (`ParquetSpillStore`) with cross-OS host-to-container `relative_path` resolution, footer-only `inspect_parquet()`, hardened directory-locked & memory-capped DuckDB 2.x connections (`db` + `load_handle()`), child-process `FileSink` & inspector registration, and row-capped `sql()` host callbacks for `MontySandbox`.
+- **Tier-2 Zero-JVM `mcp_code.ext.spark` (`mcp-code[spark]`, [#39](https://github.com/byvasu/mcp-code/pull/39), [#40](https://github.com/byvasu/mcp-code/pull/40)):** Thin `pyspark-client` (~1.5 MB, no JVM) routed through host-side `SparkConnectProxy` (TCP & `AF_UNIX`, zero secrets in sandbox) and `SparkPolicyGate` (read-only, UDF/cross-join/table/path guards, Arrow collect ceiling + optional spill, timeout `InterruptRequest`), `atexit` session shutdown, `RemoteStageSpillStore`, `enable_monty_sql`, and Databricks / EMR / Remote presets.
+- **Complete PyPI & MkDocs Documentation + 12 Runnable Examples:** End-to-end user guide on PyPI and GitHub Pages covering all 4 sandboxes, all 4 agent framework adapters, BM25 search, DuckDB, Spark Connect, middleware, auth, and custom enterprise extensions (`examples/10–12`).
 
 ---
 

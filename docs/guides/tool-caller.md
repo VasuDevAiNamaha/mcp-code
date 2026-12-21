@@ -59,7 +59,8 @@ For full runnable examples of every middleware — including `CacheMiddleware` L
 
 | Middleware | Fluent Method | Purpose |
 | :--- | :--- | :--- |
-| `FileSink` | `.save_to_file(path, format="json"\|"jsonl"\|"text", append=False)` | Streams tool output directly to disk (`res.meta["path"]`) |
+| `FileSink` | `.save_to_file(path, format="json"\|"jsonl"\|"text"\|..., append=False)` | Streams tool output directly to disk (`res.meta["path"]`); extensible via `register_file_writer()` (`"parquet"` with `DuckDBExtension`) |
+| `SpillMiddleware` | Host broker / extension middleware | Automatically spills oversized payloads on the host to a `SpillStore` and returns a compact Data Manifest |
 | `Retry` | `.retry(attempts=3, backoff=0.5)` | Exponential backoff on failed calls |
 | `Transform` | `.transform(fn)` | Post-processes `res.data` (sync or async `fn`) |
 | `DryRun` | `.dry_run(mutating_only=True)` | Previews mutating calls while allowing `readOnlyHint=True` calls |

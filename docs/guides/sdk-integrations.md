@@ -2,8 +2,8 @@
 
 Every SDK integration inherits from `BaseSDKIntegration`, giving you:
 
-- 1-line `from_config("mcp.json")` with `SubprocessSandbox()`, `PolicyGate.safe_default()`, and `CacheMiddleware` (`cache=True`)
-- Live MCP 2.3 typed Python class rendering (`render_api()`) with automatic prompt deduplication
+- 1-line `from_config("mcp.json")` with `SubprocessSandbox()`, `PolicyGate.safe_default()`, `CacheMiddleware` (`cache=True`), and optional `extensions=[DuckDBExtension(), SparkExtension(...)]`
+- Live MCP 2.3 typed Python class rendering (`render_api()`) with automatic prompt deduplication and auto-progressive BM25 search (`DEFAULT_INLINE_THRESHOLD = 30`)
 - Host-side `trace` audit log, `cache` hit/miss telemetry, and `broker_env()`
 - Works both with and without `with` (lazy persistent broker + `weakref.finalize` cleanup)
 
@@ -23,8 +23,8 @@ agent = create_agent(
 )
 ```
 
-- **Automatic API deduplication (`v0.1.3`):** Calling both `mcp_lg.tools()` and `mcp_lg.system_prompt(...)` in **either order** automatically embeds the rendered Python API block once (no duplicate tokens). Pass `inline_api=False` on `tools()` for progressive 3-tool discovery (`list` → `inspect` → `run`) on very large catalogs.
-- **Progressive tool search (`inline_api=False` or `inline_threshold=30`):** For large catalogs (100–1,000+ tools), pass `inline_api=False` (or set `inline_threshold=30` on `MCPCodeLangGraph` / `MCPCodeADK` / `MCPCodeCrewAI`) to expose `search_mcp_tools(query, server=None, top_k=10)` (BM25 + `regex:` search) alongside `list_mcp_connectors`, paginated `inspect_mcp_connector`, and `run_mcp_code`.
+- **Automatic API deduplication:** Calling both `mcp_lg.tools()` and `mcp_lg.system_prompt(...)` in **either order** automatically embeds the rendered Python API block once (no duplicate tokens).
+- **Auto-progressive BM25 tool search (`DEFAULT_INLINE_THRESHOLD = 30`):** When total connected tools exceed 30 (or when you pass `inline_api=False`), `MCPCodeLangGraph`, `MCPCodeADK`, and `MCPCodeCrewAI` automatically switch to progressive discovery exposing `search_mcp_tools(query, server=None, top_k=10)` (BM25 + `regex:`), `list_mcp_connectors`, paginated `inspect_mcp_connector`, and `run_mcp_code`. Override with `inline_threshold=None` to always inline.
 - `return_command=False` *(default)*: uses `response_format="content_and_artifact"` so `ToolMessage.content` stays tiny while `ToolMessage.artifact` holds off-context files and the execution trace.
 - `return_command=True`: returns a LangGraph `Command(update=..., goto=...)`, automatically routing `ctx.set_control("approval_required", ...)` to your `approval_node`. Arbitrary `control.goto` targets are disabled by default unless explicitly allowlisted via `allowed_goto_nodes={...}`, and reserved keys (`"messages"`) cannot be overwritten by sandboxed scripts (use `allowed_state_keys={...}` to restrict state writes further).
 
@@ -51,9 +51,10 @@ agent = create_deep_agent(
 
 - `MCPCodeSandboxBackend` dynamically subclasses `deepagents.backends.protocol.SandboxBackendProtocol` (when `deepagents` is installed) and delegates all sync + async protocol methods (`ls`, `read`, `write`, `edit`, `delete`, `grep`, `glob`, `execute`, `upload_files`, `download_files`, `id`).
 - DeepAgents uses its native `write_file` + `execute` tools; `from mcp_code import connect` inside the sandbox transparently calls your host MCP servers.
-- Reading `/mcp/API.py` returns a paginated `ReadResult` containing the live rendered Python classes on demand.
-- **Windows `virtual_mode` normalization (`v0.1.3`):** On Windows local shells, commands referencing virtual workspace paths like `python /script.py` are automatically rewritten to `python script.py` when `<root_dir>/script.py` exists, while CLI flags (`/c`, `/s`) and URLs remain untouched.
-- If you use DeepAgents with a non-shell `StateBackend`, fall back to `mcp_da.tools(inline_api=True)`.
+- Reading `/mcp/API.py` returns a paginated `ReadResult` containing the live rendered Python classes on demand; reading `/mcp/search?q=<keywords>` searches large catalogs via BM25 without dumping all signatures into context.
+- `safe_shell_env()`, `wrap_backend()`, and `system_prompt()` automatically propagate `RuntimeExtension` environment variables and prompt docs (e.g. `DuckDBExtension`, `SparkExtension`).
+- **Windows `virtual_mode` normalization:** On Windows local shells, commands referencing virtual workspace paths like `python /script.py` are automatically rewritten to `python script.py` when `<root_dir>/script.py` exists, while CLI flags (`/c`, `/s`) and URLs remain untouched.
+- If you use DeepAgents with a non-shell `StateBackend`, fall back to `mcp_da.tools()`.
 
 ---
 
@@ -122,4 +123,24 @@ class MCPCodePydanticAI(BaseSDKIntegration):
 
     def run_tool(self, code: str) -> str:
         return self.run(code).to_llm_text()
+```
+
+---
+
+## Attaching Data & Compute Extensions to Any SDK Adapter
+
+All four SDK adapters (`MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, `MCPCodeCrewAI`) and `BaseSDKIntegration` subclasses accept `extensions=[...]` directly (or load them from `mcp.json`'s `"extensions"` block):
+
+```python
+from mcp_code.adapters import MCPCodeLangGraph
+from mcp_code.ext.duckdb import DuckDBExtension
+from mcp_code.ext.spark import SparkExtension, SparkPolicyGate
+
+mcp_lg = MCPCodeLangGraph.from_config(
+    "mcp.json",
+    extensions=[
+        DuckDBExtension(memory_limit="1GB", auto_spill_bytes=65_536),
+        SparkExtension.from_remote("127.0.0.1:15002", policy=SparkPolicyGate.safe_read_only()),
+    ],
+)
 ```
