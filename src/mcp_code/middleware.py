@@ -18,6 +18,7 @@ import asyncio
 import fnmatch
 import inspect
 import json
+import threading
 import time
 from abc import ABC, abstractmethod
 from collections import OrderedDict
@@ -26,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
+from mcp_code._json import dumps_bytes
 from mcp_code.errors import PolicyViolation
 from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, to_snake
 
@@ -35,12 +37,15 @@ __all__ = [
     "CallNext",
     "DryRun",
     "FileSink",
+    "FileWriter",
     "Middleware",
     "PolicyGate",
     "Retry",
     "Trace",
     "Transform",
     "build_chain",
+    "register_file_writer",
+    "unregister_file_writer",
 ]
 
 CallNext = Callable[[CallRequest], Awaitable[ToolResult]]
@@ -99,23 +104,43 @@ class Retry:
         return result
 
 
-_Format = Literal["json", "jsonl", "text"]
+FileWriter = Callable[[Path, ToolResult[Any], bool], None]
+
+_FILE_WRITER_LOCK = threading.RLock()
+_FILE_WRITERS: dict[str, FileWriter] = {}
+
+
+def register_file_writer(fmt: str, writer: FileWriter) -> None:
+    """Register a custom :class:`FileSink` format writer (e.g. ``'parquet'``, ``'arrow'``)."""
+    key = fmt.strip().lower()
+    if not key:
+        raise ValueError("File writer format name must be non-empty")
+    with _FILE_WRITER_LOCK:
+        _FILE_WRITERS[key] = writer
+
+
+def unregister_file_writer(fmt: str) -> None:
+    """Remove a previously registered custom :class:`FileSink` format writer."""
+    with _FILE_WRITER_LOCK:
+        _FILE_WRITERS.pop(fmt.strip().lower(), None)
 
 
 @dataclass(frozen=True)
 class FileSink:
     """Write the result's data to a file and record the path in ``result.meta["path"]``.
 
-    The file is written only for successful calls. ``format``:
+    The file is written only for successful calls. Built-in ``format`` values:
 
     * ``"json"``  - ``json.dump(data)`` (pretty-printed)
     * ``"jsonl"`` - one JSON document per line; lists are expanded, appends when
       ``append=True`` (great for scrape/batch loops)
     * ``"text"``  - the raw text content
+
+    Custom formats (e.g. ``"parquet"``) can be added via :func:`register_file_writer`.
     """
 
     path: str | Path
-    format: _Format = "json"
+    format: str = "json"
     append: bool = False
 
     async def __call__(self, request: CallRequest, call_next: CallNext) -> ToolResult:
@@ -128,18 +153,30 @@ class FileSink:
 
     def _write(self, path: Path, result: ToolResult) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if self.format == "text":
+        fmt = self.format.strip().lower()
+        with _FILE_WRITER_LOCK:
+            custom_writer = _FILE_WRITERS.get(fmt)
+        if custom_writer is not None:
+            custom_writer(path, result, self.append)
+            return
+        if fmt == "text":
             content = result.text if result.text else _dumps(result.data)
             mode = "a" if self.append else "w"
             with path.open(mode, encoding="utf-8") as f:
                 f.write(content if not self.append else content + "\n")
-        elif self.format == "jsonl":
+        elif fmt == "jsonl":
             rows: Iterable[Any] = result.data if isinstance(result.data, list) else [result.data]
-            with path.open("a" if self.append else "w", encoding="utf-8") as f:
+            with path.open("ab" if self.append else "wb") as f:
                 for row in rows:
-                    f.write(json.dumps(row, default=str, ensure_ascii=False) + "\n")
-        else:
+                    f.write(dumps_bytes(row))
+                    f.write(b"\n")
+        elif fmt == "json":
             path.write_text(_dumps(result.data, indent=2), encoding="utf-8")
+        else:
+            raise ValueError(
+                f"Unsupported FileSink format {self.format!r}. "
+                "Use 'json', 'jsonl', 'text', or register a writer via register_file_writer()."
+            )
 
 
 def _dumps(data: Any, indent: int | None = None) -> str:

@@ -18,24 +18,32 @@ from typing import Any, Literal
 from mcp_code.types import ToolCallRecord
 
 __all__ = [
+    "ArtifactKind",
     "ArtifactRef",
     "ContextBudgetGuard",
     "ControlSignal",
     "ExecutionEnvelope",
 ]
 
+ArtifactKind = Literal["file", "table", "dataset", "handle"]
+_VALID_ARTIFACT_KINDS: frozenset[str] = frozenset({"file", "table", "dataset", "handle"})
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, slots=True)
 class ArtifactRef:
-    """Pointer to an off-context file or blob kept out of the LLM prompt."""
+    """Pointer to an off-context file, table, dataset, or remote data handle."""
 
     name: str
-    path: str
+    path: str = ""
     mime_type: str = "application/json"
     size_bytes: int = 0
     summary: str = ""
     schema: list[str] = field(default_factory=list)
     preview: str = ""
+    uri: str | None = None
+    kind: ArtifactKind = "file"
+    row_count: int | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -44,13 +52,43 @@ class ArtifactRef:
             "mime_type": self.mime_type,
             "size_bytes": self.size_bytes,
         }
+        if self.uri is not None:
+            out["uri"] = self.uri
+        if self.kind != "file":
+            out["kind"] = self.kind
+        if self.row_count is not None:
+            out["row_count"] = self.row_count
         if self.summary:
             out["summary"] = self.summary
         if self.schema:
             out["schema"] = list(self.schema)
         if self.preview:
             out["preview"] = self.preview
+        if self.metadata:
+            out["metadata"] = dict(self.metadata)
         return out
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any] | Any) -> ArtifactRef:
+        """Reconstruct an :class:`ArtifactRef` from a serialized dictionary."""
+        raw_kind = str(raw.get("kind", "file"))
+        kind: ArtifactKind = raw_kind if raw_kind in _VALID_ARTIFACT_KINDS else "file"  # type: ignore[assignment]
+        raw_uri = raw.get("uri")
+        raw_rows = raw.get("row_count")
+        raw_meta = raw.get("metadata")
+        return cls(
+            name=str(raw.get("name", "")),
+            path=str(raw.get("path", "")),
+            mime_type=str(raw.get("mime_type", "application/json")),
+            size_bytes=int(raw.get("size_bytes", 0)),
+            summary=str(raw.get("summary", "")),
+            schema=[str(c) for c in raw.get("schema", ())],
+            preview=str(raw.get("preview", "")),
+            uri=str(raw_uri) if raw_uri is not None else None,
+            kind=kind,
+            row_count=int(raw_rows) if raw_rows is not None else None,
+            metadata=dict(raw_meta) if isinstance(raw_meta, dict) else {},
+        )
 
 
 @dataclass(frozen=True)

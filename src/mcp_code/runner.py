@@ -7,6 +7,8 @@ pluggable :class:`~mcp_code.sandbox.Sandbox`, :class:`~mcp_code.render.PythonCla
 
 from __future__ import annotations
 
+import contextlib
+import inspect
 import json
 import os
 import re
@@ -15,20 +17,29 @@ import tempfile
 import uuid
 import weakref
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from mcp_code._env import ENV_RUN_ID, resolve_contained_path
 from mcp_code.broker import MCPHostBroker
+from mcp_code.context import register_artifact_inspector
 from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
-from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate
+from mcp_code.extensions import RuntimeExtension
+from mcp_code.middleware import (
+    CacheMiddleware,
+    Middleware,
+    PolicyGate,
+    register_file_writer,
+)
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
 from mcp_code.sandbox import DockerSandbox, InProcessSandbox, MontySandbox, Sandbox
 from mcp_code.search import BM25ToolSearcher, ToolSearcher
-from mcp_code.types import ToolSpec
+from mcp_code.types import ToolCallRecord, ToolSpec
 
 __all__ = ["ScriptRunner"]
 
@@ -75,6 +86,7 @@ class ScriptRunner:
         policy: PolicyGate | None = None,
         cache: CacheMiddleware | bool = False,
         extra_middlewares: Sequence[Middleware] = (),
+        extensions: Sequence[RuntimeExtension] = (),
         timeout_seconds: float = 30.0,
         prebind_connectors: bool = True,
     ) -> None:
@@ -102,6 +114,10 @@ class ScriptRunner:
         self.policy = policy
         self.cache = cache
         self.extra_middlewares = tuple(extra_middlewares)
+        self.extensions: tuple[RuntimeExtension, ...] = tuple(extensions)
+        self._extensions_started = False
+        self._started_extensions: list[RuntimeExtension] = []
+        self._ext_finalizer: weakref.finalize[Any, Any] | None = None
         self.timeout_seconds = timeout_seconds
         self.prebind_connectors = prebind_connectors
 
@@ -121,18 +137,69 @@ class ScriptRunner:
             return "0.0.0.0", None  # noqa: S104
         return "127.0.0.1", None
 
+    @staticmethod
+    def _stop_extensions_list(exts: list[RuntimeExtension]) -> None:
+        for ext in reversed(exts):
+            with contextlib.suppress(Exception):
+                ext.stop()
+        exts.clear()
+
+    def _ensure_extensions_started(self) -> None:
+        if self._extensions_started or not self.extensions:
+            return
+        self.scratch_dir.mkdir(parents=True, exist_ok=True)
+        for ext in self.extensions:
+            ext.validate_sandbox(self.sandbox)
+        started: list[RuntimeExtension] = []
+        try:
+            for ext in self.extensions:
+                ext.start(scratch_dir=self.scratch_dir)
+                started.append(ext)
+                for backend in ext.backends():
+                    if backend.name not in self.registry.names:
+                        self.registry.add_backend(backend)
+                for key, inspector in ext.artifact_inspectors().items():
+                    register_artifact_inspector(key, inspector)
+                for fmt, writer in ext.file_writers().items():
+                    register_file_writer(fmt, writer)
+        except Exception:
+            self._stop_extensions_list(started)
+            raise
+        self._started_extensions = started
+        self._extensions_started = True
+        self._ext_finalizer = weakref.finalize(
+            self, self._stop_extensions_list, self._started_extensions
+        )
+
+    def _extension_middlewares(self) -> tuple[Middleware, ...]:
+        mws: list[Middleware] = []
+        for ext in self.extensions:
+            mws.extend(ext.middlewares())
+        return tuple(mws)
+
+    def _allowed_handle_schemes(self) -> frozenset[str]:
+        schemes: set[str] = set()
+        for ext in self.extensions:
+            for s in ext.allowed_handle_schemes():
+                cleaned = s.strip().lower().rstrip(":")
+                if cleaned:
+                    schemes.add(cleaned)
+        return frozenset(schemes)
+
     def _get_or_create_broker(self, *, start_http: bool) -> MCPHostBroker:
+        self._ensure_extensions_started()
         if self._external_broker is not None:
             return self._external_broker
         if self._owned_broker is None:
             host, unix_sock = self._resolve_broker_bind()
+            all_middlewares = (*self.extra_middlewares, *self._extension_middlewares())
             self._owned_broker = MCPHostBroker(
                 self.registry,
                 host=host,
                 unix_socket=unix_sock,
                 policy=self.policy,
                 cache=self.cache,
-                middlewares=self.extra_middlewares,
+                middlewares=all_middlewares,
             )
             self._broker_finalizer = weakref.finalize(self, self._owned_broker.stop)
         if start_http and self._owned_broker._server is None:
@@ -140,6 +207,7 @@ class ScriptRunner:
         return self._owned_broker
 
     def start(self) -> ScriptRunner:
+        self._ensure_extensions_started()
         self._get_or_create_broker(start_http=True)
         return self
 
@@ -150,6 +218,12 @@ class ScriptRunner:
         if self._owned_broker is not None:
             self._owned_broker.stop()
             self._owned_broker = None
+        if self._ext_finalizer is not None:
+            self._ext_finalizer.detach()
+            self._ext_finalizer = None
+        if self._started_extensions:
+            self._stop_extensions_list(self._started_extensions)
+        self._extensions_started = False
 
     def __enter__(self) -> ScriptRunner:
         return self.start()
@@ -289,24 +363,34 @@ class ScriptRunner:
             **(dict(extra_env) if extra_env else {}),
             ENV_RUN_ID: attempt_id,
         }
-        res = self.sandbox.execute(
-            code,
-            broker=broker,
-            scratch_dir=self.scratch_dir,
-            result_file=result_file,
-            prebind_connectors=self.registry.names if self.prebind_connectors else (),
-            timeout_seconds=(
+        exec_kwargs: dict[str, Any] = {
+            "broker": broker,
+            "scratch_dir": self.scratch_dir,
+            "result_file": result_file,
+            "prebind_connectors": self.registry.names if self.prebind_connectors else (),
+            "timeout_seconds": (
                 timeout_seconds if timeout_seconds is not None else self.timeout_seconds
             ),
-            extra_env=merged_extra_env,
-        )
+            "extra_env": merged_extra_env,
+        }
+        if self.extensions and _sandbox_accepts_extensions(self.sandbox):
+            exec_kwargs["extensions"] = self.extensions
+
+        ext_trace: list[ToolCallRecord] = []
+        res = self.sandbox.execute(code, **exec_kwargs)
+        for ext in self.extensions:
+            with contextlib.suppress(Exception):
+                ext_trace.extend(ext.on_run_end(run_id=attempt_id, timed_out=res.timed_out))
+
         run_trace = [r for r in broker.trace.records if r.run_id == attempt_id]
+        run_trace.extend(ext_trace)
 
         container_prefix = getattr(self.sandbox, "container_scratch_prefix", None)
         env = _load_side_channel(
             result_file,
             scratch_dir=self.scratch_dir,
             container_scratch_prefix=container_prefix,
+            allowed_handle_schemes=self._allowed_handle_schemes(),
         )
         env.stdout = res.stdout
         env.stderr = res.stderr
@@ -315,11 +399,22 @@ class ScriptRunner:
         return self.guard.apply(env, run_id=attempt_id)
 
 
+def _sandbox_accepts_extensions(sandbox: Sandbox) -> bool:
+    try:
+        sig = inspect.signature(sandbox.execute)
+    except (TypeError, ValueError):
+        return False
+    return "extensions" in sig.parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    )
+
+
 def _load_side_channel(
     result_path: Path,
     *,
     scratch_dir: Path | None = None,
     container_scratch_prefix: str | None = None,
+    allowed_handle_schemes: Collection[str] = (),
 ) -> ExecutionEnvelope:
     if not result_path.exists():
         return ExecutionEnvelope()
@@ -330,36 +425,85 @@ def _load_side_channel(
     if not isinstance(raw, Mapping):
         return ExecutionEnvelope()
 
+    allowed_schemes = frozenset(s.lower() for s in allowed_handle_schemes)
     artifacts: list[ArtifactRef] = []
     for a in raw.get("artifacts", []):
         if not isinstance(a, Mapping):
             continue
-        raw_path = str(a.get("path", ""))
-        if not raw_path:
-            continue
-        if scratch_dir is not None:
-            try:
-                safe_path = resolve_contained_path(
-                    raw_path,
-                    scratch_dir,
-                    container_prefix=container_scratch_prefix,
-                )
-            except ValueError:
+        parsed_ref = ArtifactRef.from_dict(a)
+        if parsed_ref.kind == "file":
+            raw_path = parsed_ref.path
+            if not raw_path:
                 continue
-            final_path = str(safe_path)
-        else:
-            final_path = raw_path
-        artifacts.append(
-            ArtifactRef(
-                name=str(a.get("name", "")),
-                path=final_path,
-                mime_type=str(a.get("mime_type", "application/json")),
-                size_bytes=int(a.get("size_bytes", 0)),
-                summary=str(a.get("summary", "")),
-                schema=list(a.get("schema", [])),
-                preview=str(a.get("preview", "")),
+            if scratch_dir is not None:
+                try:
+                    safe_path = resolve_contained_path(
+                        raw_path,
+                        scratch_dir,
+                        container_prefix=container_scratch_prefix,
+                    )
+                except ValueError:
+                    continue
+                final_path = str(safe_path)
+            else:
+                final_path = raw_path
+            artifacts.append(
+                ArtifactRef(
+                    name=parsed_ref.name,
+                    path=final_path,
+                    mime_type=parsed_ref.mime_type,
+                    size_bytes=parsed_ref.size_bytes,
+                    summary=parsed_ref.summary,
+                    schema=parsed_ref.schema,
+                    preview=parsed_ref.preview,
+                    uri=parsed_ref.uri,
+                    kind="file",
+                    row_count=parsed_ref.row_count,
+                    metadata=parsed_ref.metadata,
+                )
             )
-        )
+            continue
+
+        # Non-file data handles (table, dataset, handle): enforce URI scheme allowlist.
+        uri = parsed_ref.uri or ""
+        parsed_uri = urlsplit(uri)
+        scheme = parsed_uri.scheme.lower()
+        if not scheme:
+            continue
+        if scheme == "file":
+            raw_local = parsed_ref.path or url2pathname(parsed_uri.path)
+            if not raw_local:
+                continue
+            if scratch_dir is not None:
+                try:
+                    safe_path = resolve_contained_path(
+                        raw_local,
+                        scratch_dir,
+                        container_prefix=container_scratch_prefix,
+                    )
+                except ValueError:
+                    continue
+                artifacts.append(
+                    ArtifactRef(
+                        name=parsed_ref.name,
+                        path=str(safe_path),
+                        mime_type=parsed_ref.mime_type,
+                        size_bytes=parsed_ref.size_bytes,
+                        summary=parsed_ref.summary,
+                        schema=parsed_ref.schema,
+                        preview=parsed_ref.preview,
+                        uri=safe_path.as_uri(),
+                        kind=parsed_ref.kind,
+                        row_count=parsed_ref.row_count,
+                        metadata=parsed_ref.metadata,
+                    )
+                )
+            else:
+                artifacts.append(parsed_ref)
+            continue
+        if scheme not in allowed_schemes:
+            continue
+        artifacts.append(parsed_ref)
 
     ctrl_raw = raw.get("control")
     control = (
