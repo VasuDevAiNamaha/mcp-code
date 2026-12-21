@@ -7,7 +7,7 @@ Thanks for your interest in contributing!
 We use [`uv`](https://docs.astral.sh/uv/) for environment and dependency management:
 
 ```bash
-git clone https://github.com/VasuDevAiNamaha/mcp-code.git
+git clone https://github.com/byvasu/mcp-code.git
 cd mcp-code
 uv sync --all-groups
 uv run pre-commit install

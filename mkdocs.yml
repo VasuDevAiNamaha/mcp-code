@@ -1,8 +1,8 @@
 site_name: mcp-code
 site_description: Execute typed MCP tool calls directly from sandboxed Python with host-side authentication, pluggable sandboxes, and agent framework adapters.
-site_url: https://vasudevainamaha.github.io/mcp-code/
-repo_url: https://github.com/VasuDevAiNamaha/mcp-code
-repo_name: VasuDevAiNamaha/mcp-code
+site_url: https://byvasu.github.io/mcp-code/
+repo_url: https://github.com/byvasu/mcp-code
+repo_name: byvasu/mcp-code
 edit_uri: edit/main/docs/
 
 theme:

@@ -72,11 +72,11 @@ duckdb = "mcp_code.ext.duckdb:DuckDBExtension"
 spark = "mcp_code.ext.spark:SparkExtension"
 
 [project.urls]
-Homepage = "https://github.com/VasuDevAiNamaha/mcp-code"
-Documentation = "https://vasudevainamaha.github.io/mcp-code/"
-Repository = "https://github.com/VasuDevAiNamaha/mcp-code"
-Issues = "https://github.com/VasuDevAiNamaha/mcp-code/issues"
-Changelog = "https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/byvasu/mcp-code"
+Documentation = "https://byvasu.github.io/mcp-code/"
+Repository = "https://github.com/byvasu/mcp-code"
+Issues = "https://github.com/byvasu/mcp-code/issues"
+Changelog = "https://github.com/byvasu/mcp-code/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

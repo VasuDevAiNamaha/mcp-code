@@ -77,7 +77,7 @@ Documentation, brand icon, and verified middleware & caching showcase release.
 
 ## [0.1.3] - 2026-12-13
 
-At-scale DX, MCP 2.3 typed schema rendering, host-side caching, zero-secret auth documentation, and the reproducible `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).
+At-scale DX, MCP 2.3 typed schema rendering, host-side caching, zero-secret auth documentation, and the reproducible `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/byvasu/mcp-code/issues/16)).
 
 ### Added
 - **MCP 2.3 Typed `ToolResult[T]` & `outputSchema` Rendering (`types.py`, `render.py`):** Made `ToolResult(Generic[T])` using PEP 696 `TypeVar("T", default=Any)` (backwards-compatible with bare `ToolResult` under `mypy --strict`). `ToolResult.from_mcp()` now preserves MCP 2.3 `ResourceLink` (`meta["resources"]` + fallback `.data`) and binary attachments (`ImageContent`, `AudioContent`, `BlobResourceContents` in `meta["attachments"]`). `PythonClassRenderer` unwraps MCP 2.3's `{"type": "object", "properties": {"result": <inner>}}` envelope into exact return types (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`) and 1-level field/item shapes.
@@ -131,12 +131,12 @@ official base `mcp>=2.3` SDK.
 - **Agent Loop Context Engineering:** `AgentContext`, `ExecutionEnvelope`, and `ContextBudgetGuard`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-[Unreleased]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.2...HEAD
-[0.2.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.4...v0.2.0
-[0.1.4]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.3...v0.1.4
-[0.1.3]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.2...v0.1.3
-[0.1.2]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/VasuDevAiNamaha/mcp-code/releases/tag/v0.1.0
+[Unreleased]: https://github.com/byvasu/mcp-code/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/byvasu/mcp-code/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/byvasu/mcp-code/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/byvasu/mcp-code/compare/v0.1.4...v0.2.0
+[0.1.4]: https://github.com/byvasu/mcp-code/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/byvasu/mcp-code/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/byvasu/mcp-code/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/byvasu/mcp-code/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/byvasu/mcp-code/releases/tag/v0.1.0

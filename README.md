@@ -1,22 +1,22 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-light.svg" />
-  <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/mcp-code-logo-light.svg" alt="mcp-code" width="160" height="40" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/mcp-code-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/mcp-code-logo-light.svg" />
+  <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/mcp-code-logo-light.svg" alt="mcp-code" width="160" height="40" />
 </picture>
 
 **Execute typed MCP tool calls directly from sandboxed Python — with host-side authentication, policy guardrails, and native agent framework adapters.**
 
 [![PyPI](https://img.shields.io/pypi/v/mcp-code.svg?label=PyPI&color=10B981&labelColor=18181B&style=flat-square)](https://pypi.org/project/mcp-code/)
-[![GitHub Release](https://img.shields.io/github/v/release/VasuDevAiNamaha/mcp-code.svg?label=Release&color=059669&labelColor=18181B&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/byvasu/mcp-code.svg?label=Release&color=059669&labelColor=18181B&style=flat-square)](https://github.com/byvasu/mcp-code/releases)
 [![Python](https://img.shields.io/pypi/pyversions/mcp-code.svg?label=Python&color=059669&labelColor=18181B&style=flat-square)](https://pypi.org/project/mcp-code/)
-[![CI](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/ci.yml?label=CI&labelColor=18181B&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/docs.yml?label=Docs&labelColor=18181B&style=flat-square)](https://vasudevainamaha.github.io/mcp-code/)
-[![CodeQL](https://img.shields.io/github/actions/workflow/status/VasuDevAiNamaha/mcp-code/codeql.yml?label=CodeQL&labelColor=18181B&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-059669.svg?labelColor=18181B&style=flat-square)](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/byvasu/mcp-code/ci.yml?label=CI&labelColor=18181B&style=flat-square)](https://github.com/byvasu/mcp-code/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/github/actions/workflow/status/byvasu/mcp-code/docs.yml?label=Docs&labelColor=18181B&style=flat-square)](https://byvasu.github.io/mcp-code/)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/byvasu/mcp-code/codeql.yml?label=CodeQL&labelColor=18181B&style=flat-square)](https://github.com/byvasu/mcp-code/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-059669.svg?labelColor=18181B&style=flat-square)](https://github.com/byvasu/mcp-code/blob/main/LICENSE)
 
-[**Documentation**](https://vasudevainamaha.github.io/mcp-code/) · [**Sandboxes & Search**](#sandboxes-tool-search--architecture) · [**Quickstart**](#quickstart) · [**Middleware & Policies**](#middleware-caching--policies) · [**Auth & Security**](#authentication--host-isolation) · [**Examples**](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples)
+[**Documentation**](https://byvasu.github.io/mcp-code/) · [**Sandboxes & Search**](#sandboxes-tool-search--architecture) · [**Quickstart**](#quickstart) · [**Middleware & Policies**](#middleware-caching--policies) · [**Auth & Security**](#authentication--host-isolation) · [**Examples**](https://github.com/byvasu/mcp-code/tree/main/examples)
 
 </div>
 
@@ -30,15 +30,15 @@ Conventional MCP tool calling pushes every database row, paginated API response,
 
 | | Built directly on the official `mcp>=2.3` Python SDK |
 | :---: | :--- |
-| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Host-side authentication & isolation** — OAuth 2.1, Bearer tokens, `httpx2.Auth`, and `stdio` credentials stay on the host and never enter the sandbox. |
-| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Live typed discovery & BM25 search** — introspects MCP 2.3 schemas into `ToolResult[T]` Python methods, with zero-dependency BM25/regex search for large tool catalogs. |
-| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **Pluggable sandboxes & fast bridge** — choose `MontySandbox`, hardened `DockerSandbox`, `SubprocessSandbox`, or `InProcessSandbox` over persistent HTTP/1.1 or Unix-domain sockets. |
-| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" alt="" /> | **Composable middleware** — built-in `CacheMiddleware`, `PolicyGate`, `Trace`, `Retry`, `FileSink`, `Transform`, and `DryRun`. |
-| <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/plug.svg" width="20" height="20" alt="" /> | **Native framework adapters** — drop-in integrations for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Host-side authentication & isolation** — OAuth 2.1, Bearer tokens, `httpx2.Auth`, and `stdio` credentials stay on the host and never enter the sandbox. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Live typed discovery & BM25 search** — introspects MCP 2.3 schemas into `ToolResult[T]` Python methods, with zero-dependency BM25/regex search for large tool catalogs. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **Pluggable sandboxes & fast bridge** — choose `MontySandbox`, hardened `DockerSandbox`, `SubprocessSandbox`, or `InProcessSandbox` over persistent HTTP/1.1 or Unix-domain sockets. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" alt="" /> | **Composable middleware** — built-in `CacheMiddleware`, `PolicyGate`, `Trace`, `Retry`, `FileSink`, `Transform`, and `DryRun`. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/plug.svg" width="20" height="20" alt="" /> | **Native framework adapters** — drop-in integrations for **LangGraph**, **DeepAgents**, **Google ADK**, and **CrewAI**. |
 
 ---
 
-## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" align="absmiddle" alt="" /> Sandboxes, Tool Search & Architecture
+## <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" align="absmiddle" alt="" /> Sandboxes, Tool Search & Architecture
 
 ### Pluggable Execution Sandboxes
 
@@ -131,7 +131,7 @@ agent = create_agent(
 )
 ```
 
-Also available out of the box for **DeepAgents** (`MCPCodeDeepAgent.wrap_backend(...)`), **Google ADK** (`MCPCodeADK.code_executor()`), and **CrewAI** (`MCPCodeCrewAI.tools()`). See the [Agent Framework Integrations Guide](https://vasudevainamaha.github.io/mcp-code/guides/sdk-integrations/).
+Also available out of the box for **DeepAgents** (`MCPCodeDeepAgent.wrap_backend(...)`), **Google ADK** (`MCPCodeADK.code_executor()`), and **CrewAI** (`MCPCodeCrewAI.tools()`). See the [Agent Framework Integrations Guide](https://byvasu.github.io/mcp-code/guides/sdk-integrations/).
 
 ### 3. What Agent-Written Python Looks Like
 
@@ -171,7 +171,7 @@ ctx.return_result(
 
 ---
 
-## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Middleware, Caching & Policies
+## <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Middleware, Caching & Policies
 
 Compose caching, retries, file sinks, transformations, dry-run previews, safety policies, and audit trails on any `Connector`, `ToolCaller`, `MCPRegistry`, or `MCPHostBroker`:
 
@@ -209,11 +209,11 @@ with MCPRegistry.from_config("mcp.json", middlewares=[trace, cache]) as registry
     safe = inv.with_policy(PolicyGate(max_calls=25, deny=["*.delete_*"]))
 ```
 
-Read the full [**Middleware & Caching Guide**](https://vasudevainamaha.github.io/mcp-code/guides/middleware/) or run [`examples/09_middleware_and_caching.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/09_middleware_and_caching.py).
+Read the full [**Middleware & Caching Guide**](https://byvasu.github.io/mcp-code/guides/middleware/) or run [`examples/09_middleware_and_caching.py`](https://github.com/byvasu/mcp-code/blob/main/examples/09_middleware_and_caching.py).
 
 ---
 
-## <img src="https://raw.githubusercontent.com/VasuDevAiNamaha/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" align="absmiddle" alt="" /> Authentication & Host Isolation
+## <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" align="absmiddle" alt="" /> Authentication & Host Isolation
 
 `mcp-code` delegates all transport and per-request authentication to your host's official `mcp>=2.3` SDK client over a persistent HTTP/1.1 or Unix-domain socket bridge — **credentials never enter the sandbox**:
 
@@ -246,25 +246,25 @@ flowchart LR
 - **Dynamic per-request tokens:** Subclass `httpx2.Auth` and pass `create_mcp_http_client(auth=DynamicBearerAuth(...))`.
 - **Local `stdio` servers:** Pass credentials via `mcp.json` `"env"` or `StdioServerParameters(env=...)` — isolated to the host-spawned MCP child process.
 
-Read the [**Authentication & Security Guide**](https://vasudevainamaha.github.io/mcp-code/guides/authentication/) or run [`examples/08_authenticated_mcp_oauth.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py).
+Read the [**Authentication & Security Guide**](https://byvasu.github.io/mcp-code/guides/authentication/) or run [`examples/08_authenticated_mcp_oauth.py`](https://github.com/byvasu/mcp-code/blob/main/examples/08_authenticated_mcp_oauth.py).
 
 ---
 
 ## Documentation
 
-Full documentation organized by task and topic at **[https://vasudevainamaha.github.io/mcp-code/](https://vasudevainamaha.github.io/mcp-code/)**:
+Full documentation organized by task and topic at **[https://byvasu.github.io/mcp-code/](https://byvasu.github.io/mcp-code/)**:
 
 | Category | Guides |
 | :--- | :--- |
-| **Tutorial** | [**Getting Started**](https://vasudevainamaha.github.io/mcp-code/getting-started/) |
-| **How-To Guides** | [**Middleware & Caching**](https://vasudevainamaha.github.io/mcp-code/guides/middleware/) · [**Connectors & ToolCaller**](https://vasudevainamaha.github.io/mcp-code/guides/tool-caller/) · [**Agent Frameworks**](https://vasudevainamaha.github.io/mcp-code/guides/sdk-integrations/) · [**Authentication & Security**](https://vasudevainamaha.github.io/mcp-code/guides/authentication/) · [**Extending `mcp-code`**](https://vasudevainamaha.github.io/mcp-code/guides/extensibility/) |
-| **Explanation** | [**Host Broker, Sandboxes & Context**](https://vasudevainamaha.github.io/mcp-code/guides/context-and-sandboxes/) · [**Production Best Practices**](https://vasudevainamaha.github.io/mcp-code/guides/best-practices/) · [**Scaling Benchmarks**](https://vasudevainamaha.github.io/mcp-code/guides/benchmarks/) |
-| **Releases** | [**Release Notes**](https://vasudevainamaha.github.io/mcp-code/releases/) · [**CHANGELOG**](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CHANGELOG.md) |
+| **Tutorial** | [**Getting Started**](https://byvasu.github.io/mcp-code/getting-started/) |
+| **How-To Guides** | [**Middleware & Caching**](https://byvasu.github.io/mcp-code/guides/middleware/) · [**Connectors & ToolCaller**](https://byvasu.github.io/mcp-code/guides/tool-caller/) · [**Agent Frameworks**](https://byvasu.github.io/mcp-code/guides/sdk-integrations/) · [**Authentication & Security**](https://byvasu.github.io/mcp-code/guides/authentication/) · [**Extending `mcp-code`**](https://byvasu.github.io/mcp-code/guides/extensibility/) |
+| **Explanation** | [**Host Broker, Sandboxes & Context**](https://byvasu.github.io/mcp-code/guides/context-and-sandboxes/) · [**Production Best Practices**](https://byvasu.github.io/mcp-code/guides/best-practices/) · [**Scaling Benchmarks**](https://byvasu.github.io/mcp-code/guides/benchmarks/) |
+| **Releases** | [**Release Notes**](https://byvasu.github.io/mcp-code/releases/) · [**CHANGELOG**](https://github.com/byvasu/mcp-code/blob/main/CHANGELOG.md) |
 
 ---
 
 ## Contributing, Security & License
 
-- **Contribute:** see [CONTRIBUTING.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CONTRIBUTING.md) (`uv sync --all-groups && uv run ruff check . && uv run mypy && uv run pytest`).
-- **Security:** report vulnerabilities via [SECURITY.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/SECURITY.md).
-- **License:** [MIT](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/LICENSE).
+- **Contribute:** see [CONTRIBUTING.md](https://github.com/byvasu/mcp-code/blob/main/CONTRIBUTING.md) (`uv sync --all-groups && uv run ruff check . && uv run mypy && uv run pytest`).
+- **Security:** report vulnerabilities via [SECURITY.md](https://github.com/byvasu/mcp-code/blob/main/SECURITY.md).
+- **License:** [MIT](https://github.com/byvasu/mcp-code/blob/main/LICENSE).

@@ -2,14 +2,14 @@
 
 Does letting an AI agent **call MCP servers directly from Python (`mcp-code`)** outperform giving it **raw MCP tools + a separate `run_python` sandbox** — and at what data scale does it pay off?
 
-To measure this objectively, we maintain a deterministic, reproducible benchmark suite in [`examples/scale_benchmark/`](https://github.com/VasuDevAiNamaha/mcp-code/tree/main/examples/scale_benchmark) covering five workloads from **~1 KB SQL lookups** up to **2.3 MB JSONL streams, 115K-row SQLite joins, and authenticated OAuth writes**.
+To measure this objectively, we maintain a deterministic, reproducible benchmark suite in [`examples/scale_benchmark/`](https://github.com/byvasu/mcp-code/tree/main/examples/scale_benchmark) covering five workloads from **~1 KB SQL lookups** up to **2.3 MB JSONL streams, 115K-row SQLite joins, and authenticated OAuth writes**.
 
 ---
 
 ## Headline Comparison (Raw MCP + Separate Python vs. `mcp-code`)
 
 - **Harness & Controls:** `langchain.agents.create_agent`, identical neutral system prompt, `PolicyGate.safe_default()` (destructive tools blocked), objective ground-truth + side-effect graders, `meta/muse-ember-1.1:free` (1M context, `temperature=0`, `max_tokens=8192`).
-- **Compiled Data:** [`summary.json`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/scale_benchmark/results/summary.json) · [`scale_results_v013.json`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_v013.json) · [`scale_results_3arm_v012.json`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_3arm_v012.json)
+- **Compiled Data:** [`summary.json`](https://github.com/byvasu/mcp-code/blob/main/examples/scale_benchmark/results/summary.json) · [`scale_results_v013.json`](https://github.com/byvasu/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_v013.json) · [`scale_results_3arm_v012.json`](https://github.com/byvasu/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_3arm_v012.json)
 
 | Workload | Raw MCP + Separate Python | **`mcp-code`** (Python → Broker → MCP) | Token Savings | Speedup |
 | :--- | :--- | :--- | ---: | ---: |
@@ -39,7 +39,7 @@ xychart-beta
 
 ### Three-Architecture Comparison
 
-We also evaluated raw MCP tools with **no** code execution (`direct_mcp`) alongside `mcp_plus_code` and `mcp-code` ([baseline data](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_3arm_v012.json)):
+We also evaluated raw MCP tools with **no** code execution (`direct_mcp`) alongside `mcp_plus_code` and `mcp-code` ([baseline data](https://github.com/byvasu/mcp-code/blob/main/examples/scale_benchmark/results/scale_results_3arm_v012.json)):
 
 | Architecture | Pass Rate | Total Tokens | Behavior on 2.3 MB JSONL Stream |
 | :--- | :---: | ---: | :--- |
@@ -142,7 +142,7 @@ ctx.return_result({"total_merchants": len(total), "flagged": flagged})
 ## Reproduce Locally
 
 ```bash
-git clone https://github.com/VasuDevAiNamaha/mcp-code.git
+git clone https://github.com/byvasu/mcp-code.git
 cd mcp-code/examples/scale_benchmark
 uv sync
 
