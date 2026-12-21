@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from mcp_code.backend.base import MCPBackend
     from mcp_code.context import ArtifactInspector
     from mcp_code.middleware import FileWriter, Middleware
-    from mcp_code.sandbox import Sandbox
     from mcp_code.types import ToolCallRecord
 
 __all__ = [
@@ -44,7 +43,7 @@ class RuntimeExtension(Protocol):
 
     name: str
 
-    def validate_sandbox(self, sandbox: Sandbox) -> None:
+    def validate_sandbox(self, sandbox: Any) -> None:
         """Fail fast at startup if this extension is incompatible with ``sandbox``."""
 
     def start(self, *, scratch_dir: Path) -> None:
@@ -111,7 +110,7 @@ class BaseRuntimeExtension:
         """Instantiate this extension from a host-expanded configuration mapping."""
         return cls(**dict(config))
 
-    def validate_sandbox(self, sandbox: Sandbox) -> None:
+    def validate_sandbox(self, sandbox: Any) -> None:
         return None
 
     def start(self, *, scratch_dir: Path) -> None:
