@@ -60,9 +60,16 @@ data = [
     "duckdb>=1.1",
     "pyarrow>=17.0",
 ]
+spark = [
+    "pyspark-client>=4.0",
+    "grpcio>=1.67",
+    "protobuf>=5.28",
+    "pyarrow>=17.0",
+]
 
 [project.entry-points."mcp_code.extensions"]
 duckdb = "mcp_code.ext.duckdb:DuckDBExtension"
+spark = "mcp_code.ext.spark:SparkExtension"
 
 [project.urls]
 Homepage = "https://github.com/VasuDevAiNamaha/mcp-code"
@@ -149,6 +156,9 @@ module = [
     "pydantic_monty.*",
     "duckdb.*",
     "pyarrow.*",
+    "pyspark.*",
+    "grpc.*",
+    "google.*",
 ]
 ignore_missing_imports = true
 
