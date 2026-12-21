@@ -74,7 +74,7 @@ This tutorial walks you from installation to connecting live MCP servers, execut
 }
 ```
 
-> **Security note:** `${VAR}` secrets are expanded **strictly on the host** and passed only to the official `mcp.Client` session or host-side extension proxy — never to sandboxed agent code. For OAuth 2.1 (`OAuthClientProvider`), dynamic `httpx.Auth`, and multi-tenant patterns, see [Authentication & Security](guides/authentication.md).
+> **Security note:** `${VAR}` secrets are expanded **strictly on the host** and passed only to the official `mcp.Client` session or host-side extension proxy — never to sandboxed agent code. For OAuth 2.1 (`OAuthClientProvider`), dynamic `httpx2.Auth`, and multi-tenant patterns, see [Authentication & Security](guides/authentication.md).
 
 ## 2. Call MCP Tools Like Normal Python
 

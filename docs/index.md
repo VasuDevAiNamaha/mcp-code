@@ -62,7 +62,7 @@ flowchart LR
 
 ## Core Capabilities
 
-- **Host-Side Authentication & Isolation** — Supports static Bearer headers, `OAuthClientProvider` (OAuth 2.1 + PKCE + auto-refresh), custom `httpx.Auth`, host-isolated `stdio` env vars, and host-side Spark Connect cluster tokens. Sandboxed scripts never see credentials.
+- **Host-Side Authentication & Isolation** — Supports static Bearer headers, `OAuthClientProvider` (OAuth 2.1 + PKCE + auto-refresh), custom `httpx2.Auth`, host-isolated `stdio` env vars, and host-side Spark Connect cluster tokens. Sandboxed scripts never see credentials.
 - **Typed MCP 2.3 Discovery & Auto-Progressive BM25 Search** — Introspects live server schemas into `ToolResult[T]` Python methods, automatically switching to `BM25ToolSearcher` (`search_mcp_tools` / `regex:` mode) when catalogs exceed 30 tools.
 - **High-Throughput Bridge & Spill Plane** — Persistent HTTP/1.1 keep-alive connection pooling, large-payload wire deduplication, request size caps (`413`), optional `AF_UNIX` sockets, and automatic host-side spilling.
 - **Composable Middleware & Caching** — Built-in `CacheMiddleware` (LRU + TTL with write invalidation), `PolicyGate` budgets & glob rules, `SpillMiddleware`, `Trace` audit logs, `Retry`, `FileSink`, `Transform`, and `DryRun`.

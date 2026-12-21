@@ -10,19 +10,34 @@ permissions:
 
 jobs:
   build:
-    name: Build distribution
+    name: Build & attest distribution
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v7
-      - name: Run tests before release
-        run: uv run --python 3.12 pytest -q
+      - name: Run quality & test gate before release
+        run: |
+          uv run --python 3.12 ruff check .
+          uv run --python 3.12 mypy
+          uv run --python 3.12 pytest -q
       - name: Build sdist and wheel
         run: uv build
-      - name: Check metadata
+      - name: Check package metadata & PyPI README
         run: uvx twine check --strict dist/*
+      - name: Generate SHA-256 checksums
+        run: (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS.txt)
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -37,12 +52,14 @@ jobs:
       name: pypi
       url: https://pypi.org/p/mcp-code
     permissions:
-      id-token: write  # Trusted Publishing (OIDC) - no API token needed
+      id-token: write  # Trusted Publishing (OIDC) + automatic PEP 740 attestations
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
+      - name: Remove non-distribution checksums before PyPI upload
+        run: rm -f dist/SHA256SUMS.txt
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:

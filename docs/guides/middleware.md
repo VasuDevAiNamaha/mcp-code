@@ -33,7 +33,8 @@ flowchart LR
 | `PolicyGate` | `.with_policy(gate)` | **Enabled** (`safe_default()`) | Enforces call/write caps, allow/deny lists, and blocks destructive tools |
 | `Trace` | `.with_trace(trace)` | **Enabled** (`adapter.trace`) | Records every call's arguments, duration, outcome, and blocked policy attempts |
 | `Retry` | `.retry(attempts=3, backoff=0.5)` | Opt-in | Retries failed tool calls with exponential backoff |
-| `FileSink` | `.save_to_file(path, format=..., append=...)` | Opt-in | Streams successful results to disk as JSON, JSONL, or text |
+| `FileSink` | `.save_to_file(path, format=..., append=...)` | Opt-in | Streams successful results to disk as JSON, JSONL, text, or custom formats (`"parquet"` via `DuckDBExtension` or `register_file_writer`) |
+| `SpillMiddleware` | `extra_middlewares=[SpillMiddleware(...)]` | Enabled with `DuckDBExtension` | Spills oversized MCP responses on the host to `LocalJsonlSpillStore`, `ParquetSpillStore`, or `RemoteStageSpillStore` before crossing the bridge |
 | `Transform` | `.transform(fn)` | Opt-in | Post-processes `result.data` with a sync or async function |
 | `DryRun` | `.dry_run(mutating_only=True)` | Opt-in | Executes read-only tools normally while returning a preview for mutations |
 
@@ -113,7 +114,7 @@ if quote.ok:
 
 ## Stream Tool Output to Disk (`FileSink`)
 
-Use `.save_to_file()` to write large payloads directly to disk and record the written path in `result.meta["path"]`. Supported formats: `"json"`, `"jsonl"` (great for batch loops with `append=True`), and `"text"`.
+Use `.save_to_file()` to write large payloads directly to disk and record the written path in `result.meta["path"]`. Built-in formats: `"json"`, `"jsonl"` (great for batch loops with `append=True`), and `"text"`. Extensions and users can add custom formats (such as `"parquet"` via `DuckDBExtension`) with `register_file_writer(fmt, fn)`.
 
 ```python
 from mcp_code import ToolCaller

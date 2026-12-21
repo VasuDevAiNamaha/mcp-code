@@ -12,7 +12,7 @@ Instead, `MCPHostBroker` runs in your trusted host process and exposes an authen
 
 Inside the sandbox, `BridgeBackend` (stdlib `http.client` persistent connection pool, zero extra dependencies) reads `MCP_CODE_BRIDGE_URL` and `MCP_CODE_BRIDGE_TOKEN` automatically via `from mcp_code import connect`.
 
-See the [Authentication & Zero-Secret Security Guide](authentication.md) for OAuth 2.1, static Bearer headers, dynamic `httpx.Auth`, stdio credential isolation, and multi-tenant sessions.
+See the [Authentication & Zero-Secret Security Guide](authentication.md) for OAuth 2.1, static Bearer headers, dynamic `httpx2.Auth`, stdio credential isolation, and multi-tenant sessions.
 
 ---
 

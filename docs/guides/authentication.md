@@ -33,10 +33,11 @@ sequenceDiagram
 
 ### What Happens on Every Tool Call
 
-1. **Inside the Sandbox (Hop 1):** Your agent script calls `payments_api.list_disputes(status="open").unwrap()`. Inside `SubprocessSandbox` or `DockerSandbox`, `BridgeBackend` sends a plain loopback HTTP JSON request to `MCPHostBroker` using the **ephemeral per-session bridge token** (`MCP_CODE_BRIDGE_TOKEN`).
-   - `SubprocessSandbox` strips the child process environment down to a strict allowlist (`DEFAULT_ENV_ALLOWLIST`: `PATH`, `LANG`, `HOME`, `TEMP`, etc.). Even if an agent runs `print(os.environ)` or tries to read `mcp.json`, **no MCP API keys, OAuth tokens, or cloud credentials exist in the sandbox**.
-2. **Inside Your Host Process (Hop 2):** `MCPHostBroker` validates the bridge token using `hmac.compare_digest`, enforces `PolicyGate` and `CacheMiddleware`, logs the call in `Trace`, and delegates execution to your host-side `ClientBackend` wrapping the official `mcp.Client`.
+1. **Inside the Sandbox (Hop 1):** Your agent script calls `payments_api.list_disputes(status="open").unwrap()`. Inside `SubprocessSandbox` or `DockerSandbox`, `BridgeBackend` sends an authenticated HTTP/1.1 keep-alive (or `AF_UNIX` Unix-domain socket on POSIX) JSON request to `MCPHostBroker` using only the **ephemeral per-session bridge token** (`MCP_CODE_BRIDGE_TOKEN`). On `MontySandbox`, calls cross directly into the host via bounded external callbacks with zero filesystem or network access.
+   - `SubprocessSandbox` strips the child process environment down to a strict allowlist (`DEFAULT_ENV_ALLOWLIST`: `PATH`, `LANG`, `HOME`, `TEMP`, etc.). `DockerSandbox` runs with `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--read-only`, `--pids-limit`, non-root `--user`, mode-`0600` `--env-file`, and `--network=none` over `AF_UNIX` on POSIX. Even if an agent runs `print(os.environ)` or tries to read `mcp.json`, **no MCP API keys, OAuth tokens, or cloud credentials exist in the sandbox**.
+2. **Inside Your Host Process (Hop 2):** `MCPHostBroker` validates the bridge token using `hmac.compare_digest`, enforces `PolicyGate`, `CacheMiddleware`, and `SpillMiddleware`, logs the call in `Trace`, and delegates execution to your host-side `ClientBackend` wrapping the official `mcp.Client`.
    - **Per-request token attachment is handled natively by the official `mcp>=2.3` SDK client you configured on the host** — whether that is a static HTTP `Authorization` header, an `OAuthClientProvider` with automatic token refresh, a custom `httpx2.Auth` hook, or isolated `stdio` subprocess environment variables.
+   - **Data extensions (`SparkExtension`) follow the exact same boundary:** real Databricks, EMR, or Spark Connect cluster tokens stay inside host-side `SparkConnectProxy` and are injected on the upstream gRPC channel after `SparkPolicyGate` validates every Protobuf plan.
 
 ---
 
@@ -182,14 +183,18 @@ In multi-user applications (FastAPI, Slack bots, enterprise copilots) where **Us
 
 ## Security Boundary Checklist
 
-| Asset | Trusted Host Process (`MCPHostBroker`) | Agent Sandbox (`SubprocessSandbox` / `DockerSandbox`) |
+| Asset | Trusted Host Process (`MCPHostBroker` / `SparkConnectProxy`) | Agent Sandbox (`Monty` / `Docker` / `Subprocess`) |
 | :--- | :---: | :---: |
-| `mcp.json` & expanded `${VAR}` secrets | Present | **Never present** |
+| `mcp.json` & expanded `${VAR}` secrets (servers & extensions) | Present | **Never present** |
 | HTTP `Authorization` headers / OAuth tokens | Present (`mcp.Client`) | **Never present** |
 | `stdio` server credentials (`GITHUB_TOKEN`, etc.) | Present (MCP child only) | **Never present** (`DEFAULT_ENV_ALLOWLIST`) |
+| Databricks / EMR / Spark Connect cluster tokens | Present (`SparkConnectProxy`) | **Never present** |
 | `MCP_CODE_BRIDGE_URL` + ephemeral `MCP_CODE_BRIDGE_TOKEN` | Generated & verified (`hmac.compare_digest`) | Scoped to this session only |
-| `PolicyGate` call/write limits & destructive tool blocks | Enforced authoritatively | Cannot be bypassed or disabled |
+| `PolicyGate` & `SparkPolicyGate` rules | Enforced authoritatively | Cannot be bypassed or disabled |
 | `Trace` security audit log (including blocked calls) | Recorded authoritatively | Cannot be tampered with |
 
-!!! tip "Production Isolation Recommendation"
-    `SubprocessSandbox` strips environment secrets and enforces wall-clock timeouts, making it ideal for local development and single-tenant services. For untrusted prompts or multi-tenant production workloads where filesystem and network isolation also matter, pass `sandbox=DockerSandbox(image="python:3.12-slim")` (or a custom E2B/Modal/Firecracker `BaseSandbox`).
+!!! tip "Production Isolation & Release Verification"
+    - **`SubprocessSandbox`** strips environment secrets and enforces wall-clock timeouts (great for local dev and single-tenant services).
+    - **`MontySandbox`** (`mcp-code[monty]`) provides zero-filesystem, zero-network pure-Python isolation with sub-millisecond startup.
+    - **`DockerSandbox`** provides hardened container isolation (`--cap-drop=ALL`, `--read-only`, `--network=none` over `AF_UNIX` on POSIX) for workloads needing DuckDB, PySpark, or pandas.
+    - See [`SECURITY.md`](https://github.com/byvasu/mcp-code/blob/main/SECURITY.md) for vulnerability reporting and PyPI PEP 740 / SLSA provenance verification commands.

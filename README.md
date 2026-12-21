@@ -30,7 +30,7 @@ Standard MCP tool calling pushes every database row, paginated API page, and log
 
 | | Built for Production Agentic Workflows |
 | :---: | :--- |
-| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Zero-secret host isolation** — OAuth 2.1, Bearer tokens, `httpx.Auth`, `stdio` secrets, and Databricks/EMR tokens stay strictly on the host and never enter the sandbox. |
+| <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/shield.svg" width="20" height="20" alt="" /> | **Zero-secret host isolation** — OAuth 2.1, Bearer tokens, `httpx2.Auth`, `stdio` secrets, and Databricks/EMR tokens stay strictly on the host and never enter the sandbox. |
 | <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/code.svg" width="20" height="20" alt="" /> | **Live typed discovery & BM25 search** — renders live MCP 2.3 schemas into `ToolResult[T]` Python methods with auto-progressive BM25/regex search for 100–1,000+ tool catalogs. |
 | <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/bolt.svg" width="20" height="20" alt="" /> | **4 pluggable sandboxes** — choose `MontySandbox` (Rust pure-Python VM), hardened `DockerSandbox`, `SubprocessSandbox`, or `InProcessSandbox` over persistent HTTP/1.1 or `AF_UNIX`. |
 | <img src="https://raw.githubusercontent.com/byvasu/mcp-code/main/docs/assets/icons/chart.svg" width="20" height="20" alt="" /> | **Tiered data & big-data compute** — automatic host ZSTD Parquet spilling into hardened **DuckDB** (`1 MB–50 GB`) and zero-JVM **Spark Connect** (`100 GB–PB`) with host `SparkPolicyGate`. |
@@ -472,7 +472,7 @@ ctx.set_control("approval_required", reason="Refund exceeds $5,000 threshold")
 
 - **Static Bearer / API keys (`mcp.json`):** `"headers": {"Authorization": "Bearer ${TOKEN}"}` expands strictly on the host and attaches to every outgoing request.
 - **OAuth 2.1 + PKCE + auto-refresh:** Pass `mcp.client.auth.OAuthClientProvider` into `create_mcp_http_client(auth=oauth)` → `streamable_http_client(url, http_client=...)` → `MCPRegistry().add("payments", transport)`.
-- **Dynamic per-request tokens:** Subclass `httpx.Auth` and pass `create_mcp_http_client(auth=DynamicBearerAuth(...))`.
+- **Dynamic per-request tokens:** Subclass `httpx2.Auth` and pass `create_mcp_http_client(auth=DynamicBearerAuth(...))`.
 - **Local `stdio` servers:** Pass credentials via `mcp.json` `"env"` or `StdioServerParameters(env=...)` — isolated to the host-spawned MCP child process.
 - **Lakehouse / Spark tokens:** Passed only to host `SparkConnectProxy` (injected into upstream gRPC metadata); sandboxes receive only an ephemeral per-proxy bearer token.
 
@@ -503,8 +503,9 @@ Full documentation at **[https://byvasu.github.io/mcp-code/](https://byvasu.gith
 
 ---
 
-## Contributing, Security & License
+## Supply Chain, Security & Contributing
 
-- **Contribute:** see [CONTRIBUTING.md](https://github.com/byvasu/mcp-code/blob/main/CONTRIBUTING.md) (`uv sync --all-groups && uv run ruff check . && uv run mypy && uv run pytest`).
-- **Security:** report vulnerabilities via [SECURITY.md](https://github.com/byvasu/mcp-code/blob/main/SECURITY.md).
+- **Verified Releases:** Published via PyPI Trusted Publishing (OIDC) with **PEP 740 digital attestations**, **GitHub SLSA Build Provenance**, `SHA256SUMS.txt`, PEP 561 `py.typed` typing, continuous CodeQL SAST, and Dependabot monitoring.
+- **Security Policy:** Report vulnerabilities privately via [SECURITY.md](https://github.com/byvasu/mcp-code/blob/main/SECURITY.md) or [GitHub Security Advisories](https://github.com/byvasu/mcp-code/security/advisories/new).
+- **Contribute:** See [CONTRIBUTING.md](https://github.com/byvasu/mcp-code/blob/main/CONTRIBUTING.md) (`uv sync --all-groups && uv run ruff check . && uv run mypy && uv run pytest`).
 - **License:** [MIT](https://github.com/byvasu/mcp-code/blob/main/LICENSE).
