@@ -1,5 +1,5 @@
 site_name: mcp-code
-site_description: Execute typed MCP tool calls directly from sandboxed Python with host-side authentication, pluggable sandboxes, and agent framework adapters.
+site_description: Turn any MCP server into a typed, sandboxed Python coding interface with host-side authentication, pluggable sandboxes, native agent SDK adapters, and tiered DuckDB & Spark Connect extensions.
 site_url: https://byvasu.github.io/mcp-code/
 repo_url: https://github.com/byvasu/mcp-code
 repo_name: byvasu/mcp-code

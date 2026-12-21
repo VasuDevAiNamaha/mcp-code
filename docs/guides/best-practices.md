@@ -70,8 +70,8 @@ agent = create_agent(
 )
 ```
 
-- **Small–medium catalogs (< ~30 tools):** Keep default `inline_api=True` so the agent sees every method on Turn 1.
-- **Large catalogs (30–200+ tools):** Pass `inline_api=False` to enable progressive 3-tool discovery (`list_mcp_servers` → `inspect_mcp_server` → `run_mcp_code`) so unused servers consume zero prompt tokens.
+- **Small–medium catalogs (≤ 30 tools):** Inlines the rendered Python API automatically on Turn 1.
+- **Large catalogs (> 30 tools):** `BaseSDKIntegration` automatically switches to progressive BM25 discovery (`DEFAULT_INLINE_THRESHOLD = 30`), exposing `search_mcp_tools(query, server=None, top_k=10)` alongside `list_mcp_connectors`, paginated `inspect_mcp_connector`, and `run_mcp_code` so unused servers consume zero prompt tokens. Override via `inline_threshold=` or explicit `inline_api=`.
 
 ---
 
@@ -126,3 +126,14 @@ If a script unexpectedly prints an oversized payload, `ContextBudgetGuard` autom
 | **Web APIs & multi-tenant backends** | Create one `MCPRegistry` + adapter per user session (lazy broker startup, no `with` needed); call `.close()` on session end |
 | **Untrusted prompts in production** | `sandbox=DockerSandbox(image="python:3.12-slim")` + `PolicyGate.safe_default(...)` |
 | **LangChain DeepAgents** | `mcp_da.wrap_backend(LocalShellBackend(root_dir="./workspace", inherit_env=False, env=mcp_da.safe_shell_env()))` (zero host secrets; Windows virtual `/script.py` paths normalized automatically) |
+
+---
+
+## 8. Scale Data Workloads with Tiered Compute Extensions
+
+Avoid loading multi-megabyte JSON payloads or lakehouse tables directly into sandbox Python lists:
+
+- **1 MB – 50 GB:** Attach `DuckDBExtension(memory_limit="1GB", auto_spill_bytes=65_536)` so oversized MCP tool responses spill directly to ZSTD Parquet on the host and query via hardened SQL (`load_handle(res, view="t")`).
+- **100 GB – PB:** Attach `SparkExtension` (Databricks, EMR, or remote Spark 4.x Connect) with `SparkPolicyGate.safe_read_only()` so aggregations run on the cluster with zero credentials inside the sandbox, returning compact results or pass-by-reference `ctx.register_handle()` URIs.
+
+See the [Data & Compute Extensions Guide](data-extensions.md) for full configuration patterns.
