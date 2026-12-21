@@ -50,35 +50,43 @@ def _make_proxy_channel_builder(target: str, token: str, run_id: str) -> Any:
     import grpc
     from pyspark.sql.connect.client.core import ChannelBuilder
 
-    class _MCPProxyChannelBuilder(ChannelBuilder):
-        def __init__(self) -> None:
-            super().__init__()
-            self._target = target
-            self._token = token
-            self._run_id = run_id
+    def _init(self: Any) -> None:
+        ChannelBuilder.__init__(self)
+        self._target = target
+        self._token = token
+        self._run_id = run_id
 
-        @property
-        def endpoint(self) -> str:
-            return self._target
+    def _endpoint(self: Any) -> str:
+        return str(self._target)
 
-        @property
-        def secure(self) -> bool:
-            return False
+    def _secure(self: Any) -> bool:
+        return False
 
-        def metadata(self) -> list[tuple[str, str]]:
-            md = [("authorization", f"Bearer {self._token}")]
-            if self._run_id:
-                md.append((HEADER_RUN_ID, self._run_id))
-            return md
+    def _metadata(self: Any) -> list[tuple[str, str]]:
+        md = [("authorization", f"Bearer {self._token}")]
+        if self._run_id:
+            md.append((HEADER_RUN_ID, self._run_id))
+        return md
 
-        def toChannel(self) -> Any:
-            opts = [
-                ("grpc.max_send_message_length", 128 * 1024 * 1024),
-                ("grpc.max_receive_message_length", 128 * 1024 * 1024),
-            ]
-            return grpc.insecure_channel(self._target, options=opts)
+    def _to_channel(self: Any) -> Any:
+        opts = [
+            ("grpc.max_send_message_length", 128 * 1024 * 1024),
+            ("grpc.max_receive_message_length", 128 * 1024 * 1024),
+        ]
+        return grpc.insecure_channel(self._target, options=opts)
 
-    return _MCPProxyChannelBuilder()
+    cls = type(
+        "_MCPProxyChannelBuilder",
+        (ChannelBuilder,),
+        {
+            "__init__": _init,
+            "endpoint": property(_endpoint),
+            "secure": property(_secure),
+            "metadata": _metadata,
+            "toChannel": _to_channel,
+        },
+    )
+    return cls()
 
 
 def build_proxy_spark_session(
