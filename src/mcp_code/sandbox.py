@@ -103,7 +103,7 @@ class BaseSandbox(ABC):
             "from mcp_code import AgentContext, ToolCaller, connect",
             "from mcp_code._exec import exec_script_source as _mcp_exec_script_source",
             "ctx = AgentContext.current()",
-            f"scratch_dir = _MCPPath({str(scratch_dir)!r})",
+            f"scratch_dir = _MCPPath({scratch_dir.as_posix()!r})",
         ]
         for name in prebind_connectors:
             if name.isidentifier():
@@ -582,7 +582,7 @@ class MontySandbox(BaseSandbox):
 
         prelude = self._build_monty_prelude(server_tools)
         print_buf = pm.CollectString()
-        limits: dict[str, Any] = {
+        limits: Any = {
             "max_memory": self.max_memory,
             "max_feed_duration_secs": timeout_seconds,
             "max_recursion_depth": self.max_recursion_depth,

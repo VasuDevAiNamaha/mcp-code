@@ -189,3 +189,74 @@ def test_duckdb_extension_config_loading() -> None:
     assert isinstance(loaded[0], DuckDBExtension)
     assert loaded[0].memory_limit == "512MB"
     assert loaded[0].threads == 2
+
+
+def test_duckdb_subprocess_file_sink_inspector_and_cross_os_relative_path(tmp_path: Path) -> None:
+    from mcp_code.ext.duckdb import load_handle
+
+    # 1. SubprocessSandbox registers parquet FileSink writer & .parquet footer inspector in prelude
+    reg = MCPRegistry()
+    reg.add_backend(_LargeSalesBackend(count=15))
+    ext = DuckDBExtension(memory_limit="256MB", threads=2, auto_spill_bytes=None)
+    with ScriptRunner(
+        reg,
+        sandbox=SubprocessSandbox(python_executable=sys.executable),
+        scratch_dir=tmp_path / "sub_pq",
+        extensions=[ext],
+    ) as runner:
+        env = runner.run(
+            """
+pq_path = scratch_dir / "child_orders.parquet"
+res = sales.save_to_file(pq_path, format="parquet").list_orders()
+assert res.ok
+ref = ctx.register_artifact("orders_pq", pq_path, summary="Parquet saved in subprocess")
+ctx.return_result({"rows": ref.row_count, "schema": list(ref.schema)})
+"""
+        )
+        assert env.ok, env.stderr
+        assert env.llm_content["rows"] == 15
+        assert set(env.llm_content["schema"]) == {"id", "region", "amount", "notes"}
+        assert len(env.artifacts) == 1
+        assert env.artifacts[0].row_count == 15
+
+    # 2. Cross-OS host->container relative_path fallback (e.g. Windows host -> Linux /scratch)
+    scratch = tmp_path / "container_scratch"
+    store = ParquetSpillStore(scratch)
+    ref = store.write_rows([{"id": 1, "v": 10}, {"id": 2, "v": 20}], name="orders", run_id="r1")
+    rel = ref.metadata["relative_path"]
+    assert not rel.startswith("/")
+    assert "\\" not in rel
+
+    # Simulate foreign host path that does not exist inside the container
+    foreign_manifest = {
+        "spilled": True,
+        "handle": {
+            **ref.to_dict(),
+            "path": r"C:\ForeignHost\Temp\spills\r1\orders.parquet",
+            "uri": "file:///C:/ForeignHost/Temp/spills/r1/orders.parquet",
+        },
+    }
+    con = create_duckdb_connection(scratch_dir=scratch, memory_limit="256MB", threads=1)
+    try:
+        load_handle(foreign_manifest, con=con, view="v_foreign", scratch_dir=scratch)
+        total = con.execute("SELECT SUM(v) FROM v_foreign").fetchone()[0]
+        assert total == 30
+
+        # Path traversal in relative_path must still be rejected
+        bad_manifest = {
+            "spilled": True,
+            "handle": {
+                **foreign_manifest["handle"],
+                "metadata": {"format": "parquet", "relative_path": "../escape.parquet"},
+            },
+        }
+        with pytest.raises(ValueError, match="outside allowed root"):
+            load_handle(bad_manifest, con=con, scratch_dir=scratch)
+    finally:
+        con.close()
+
+    # 3. Prelude always emits POSIX /scratch paths & atexit cleanup
+    prelude = "\n".join(ext.prelude_lines(Path("/scratch")))
+    assert "'/scratch'" in prelude
+    assert "atexit" in prelude
+    assert "db.close" in prelude

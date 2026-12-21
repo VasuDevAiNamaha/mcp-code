@@ -208,6 +208,8 @@ class SparkExtension(BaseRuntimeExtension):
         policy: SparkPolicyGate | None = None,
         spill_store: RemoteStageSpillStore | None = None,
         auto_spill_bytes: int | None = None,
+        enable_monty_sql: bool = False,
+        monty_max_rows: int = 500,
     ) -> SparkExtension:
         """Connect securely to Databricks Serverless or All-Purpose Spark Connect."""
         cleaned = host.strip()
@@ -231,6 +233,8 @@ class SparkExtension(BaseRuntimeExtension):
             spill_store=spill_store,
             auto_spill_bytes=auto_spill_bytes,
             is_remote_cluster=True,
+            enable_monty_sql=enable_monty_sql,
+            monty_max_rows=monty_max_rows,
         )
 
     @classmethod
@@ -244,6 +248,8 @@ class SparkExtension(BaseRuntimeExtension):
         policy: SparkPolicyGate | None = None,
         spill_store: RemoteStageSpillStore | None = None,
         auto_spill_bytes: int | None = None,
+        enable_monty_sql: bool = False,
+        monty_max_rows: int = 500,
     ) -> SparkExtension:
         """Connect securely to Amazon EMR / EMR Serverless Spark Connect."""
         return cls(
@@ -255,6 +261,8 @@ class SparkExtension(BaseRuntimeExtension):
             spill_store=spill_store,
             auto_spill_bytes=auto_spill_bytes,
             is_remote_cluster=True,
+            enable_monty_sql=enable_monty_sql,
+            monty_max_rows=monty_max_rows,
         )
 
     @classmethod
@@ -268,6 +276,8 @@ class SparkExtension(BaseRuntimeExtension):
         policy: SparkPolicyGate | None = None,
         spill_store: SpillStore | None = None,
         auto_spill_bytes: int | None = None,
+        enable_monty_sql: bool = False,
+        monty_max_rows: int = 500,
     ) -> SparkExtension:
         """Connect to any Spark Connect server (local, Dataproc, K8s Spark Operator)."""
         return cls(
@@ -278,6 +288,8 @@ class SparkExtension(BaseRuntimeExtension):
             spill_store=spill_store,
             auto_spill_bytes=auto_spill_bytes,
             is_remote_cluster=is_remote_cluster,
+            enable_monty_sql=enable_monty_sql,
+            monty_max_rows=monty_max_rows,
         )
 
     @property
@@ -391,19 +403,22 @@ class SparkExtension(BaseRuntimeExtension):
         return env
 
     def prelude_lines(self, scratch_dir: Path) -> Sequence[str]:
+        scratch_posix = scratch_dir.as_posix()
         return (
+            "import atexit as _spark_atexit",
             "import os as _spark_os",
             "from mcp_code.ext.spark.extension import ("
             "build_proxy_spark_session as _mcp_build_spark, "
             "_LazySparkSession as _MCPLazySpark)",
             "from mcp_code.ext.spark.staging import load_spark_handle as _mcp_load_spark_handle",
             "spark = _MCPLazySpark(_mcp_build_spark)",
+            "_spark_atexit.register(spark.close)",
             "def load_spark_handle(handle, *, view=None):",
             "    return _mcp_load_spark_handle("
             "spark._get(), handle, view=view, "
             f"is_remote_cluster=_spark_os.environ.get({ENV_SPARK_IS_REMOTE!r}, '1') == '1', "
             f"max_local_bytes={self.max_local_fallback_bytes}, "
-            f"scratch_dir={str(scratch_dir)!r})",
+            f"scratch_dir={scratch_posix!r})",
         )
 
     def _create_inproc_session(self, run_id: str) -> _LazySparkSession:

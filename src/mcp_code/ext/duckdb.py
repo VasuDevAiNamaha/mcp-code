@@ -187,6 +187,7 @@ class ParquetSpillStore:
                 "compression": self.compression,
                 "dtypes": dtypes,
                 "store": "local_parquet",
+                "relative_path": path.relative_to(self.scratch_dir).as_posix(),
             },
         )
 
@@ -210,7 +211,11 @@ class ParquetSpillStore:
             size_bytes=len(encoded),
             schema=[str(k) for k in schema],
             summary=f"Spilled payload ({len(encoded):,} bytes) to {path.name}",
-            metadata={"format": "json", "store": "local_parquet"},
+            metadata={
+                "format": "json",
+                "store": "local_parquet",
+                "relative_path": path.relative_to(self.scratch_dir).as_posix(),
+            },
         )
 
 
@@ -316,32 +321,35 @@ def create_duckdb_connection(
     return con
 
 
-def _extract_handle_path(handle: Any) -> tuple[str, str]:
-    """Extract ``(local_path_or_uri, format_hint)`` from a ToolResult, manifest, or ArtifactRef."""
+def _extract_handle_path(handle: Any) -> tuple[str, str, str]:
+    """Extract ``(local_path_or_uri, format_hint, relative_path)`` from a data handle."""
     if isinstance(handle, ToolResult):
         return _extract_handle_path(handle.data)
     if isinstance(handle, ArtifactRef):
         fmt = str(handle.metadata.get("format", ""))
-        return handle.path or handle.uri or "", fmt
+        rel = str(handle.metadata.get("relative_path", "") or "")
+        return handle.path or handle.uri or "", fmt, rel
     if isinstance(handle, Path):
-        return str(handle), handle.suffix.lstrip(".").lower()
+        return str(handle), handle.suffix.lstrip(".").lower(), ""
     if isinstance(handle, str):
         parsed = urlsplit(handle)
         if parsed.scheme.lower() == "file":
             p = url2pathname(parsed.path)
-            return p, Path(p).suffix.lstrip(".").lower()
-        return handle, Path(handle).suffix.lstrip(".").lower()
+            return p, Path(p).suffix.lstrip(".").lower(), ""
+        return handle, Path(handle).suffix.lstrip(".").lower(), ""
     if isinstance(handle, Mapping):
         if "handle" in handle and isinstance(handle["handle"], Mapping):
             return _extract_handle_path(handle["handle"])
         meta = handle.get("metadata")
         fmt = str(meta.get("format", "")) if isinstance(meta, Mapping) else ""
+        rel = str(meta.get("relative_path", "") or "") if isinstance(meta, Mapping) else ""
         raw_path = str(handle.get("path", "") or "")
         if raw_path:
-            return raw_path, fmt or Path(raw_path).suffix.lstrip(".").lower()
+            return raw_path, fmt or Path(raw_path).suffix.lstrip(".").lower(), rel
         raw_uri = str(handle.get("uri", "") or "")
         if raw_uri:
-            return _extract_handle_path(raw_uri)
+            loc, uri_fmt, _ = _extract_handle_path(raw_uri)
+            return loc, fmt or uri_fmt, rel
     raise ValueError(f"Unsupported data handle: {type(handle).__name__}")
 
 
@@ -360,19 +368,35 @@ def load_handle(
     if con is None:
         raise ValueError("load_handle() requires an active DuckDB connection (`con=db`)")
 
-    raw_loc, fmt = _extract_handle_path(handle)
-    if not raw_loc:
+    raw_loc, fmt, rel_path = _extract_handle_path(handle)
+    if not raw_loc and not rel_path:
         raise ValueError("Data handle contains neither a local path nor a URI")
 
     resolved_scratch = scratch_dir or os.environ.get("MCP_CODE_SCRATCH_DIR")
     parsed = urlsplit(raw_loc)
-    if not parsed.scheme or parsed.scheme.lower() == "file" or len(parsed.scheme) == 1:
+    is_local = (
+        not raw_loc
+        or not parsed.scheme
+        or parsed.scheme.lower() == "file"
+        or len(parsed.scheme) == 1
+    )
+    if is_local:
         local_str = url2pathname(parsed.path) if parsed.scheme.lower() == "file" else raw_loc
-        p = (
-            resolve_contained_path(local_str, Path(resolved_scratch))
-            if resolved_scratch
-            else Path(local_str).resolve()
-        )
+        if resolved_scratch:
+            scratch_root = Path(resolved_scratch)
+            try:
+                p = resolve_contained_path(local_str, scratch_root)
+            except ValueError:
+                if rel_path:
+                    p = resolve_contained_path(rel_path, scratch_root)
+                else:
+                    raise
+            if not p.exists() and rel_path:
+                alt = resolve_contained_path(rel_path, scratch_root)
+                if alt.exists():
+                    p = alt
+        else:
+            p = Path(local_str).resolve()
         loc = p.as_posix()
         fmt = fmt or p.suffix.lstrip(".").lower()
     else:
@@ -496,21 +520,31 @@ class DuckDBExtension(BaseRuntimeExtension):
         }
 
     def prelude_lines(self, scratch_dir: Path) -> Sequence[str]:
+        scratch_posix = scratch_dir.as_posix()
         return (
+            "import atexit as _duck_atexit",
             "import os as _duck_os",
+            "from mcp_code.context import register_artifact_inspector as _mcp_reg_inspector",
+            "from mcp_code.middleware import register_file_writer as _mcp_reg_writer",
             "from mcp_code.ext.duckdb import ("
             "_LazyDuckDBConnection as _MCPLazyDuckDB, "
             "create_duckdb_connection as _mcp_create_duckdb, "
-            "load_handle as _mcp_load_handle)",
+            "inspect_parquet as _mcp_inspect_parquet, "
+            "load_handle as _mcp_load_handle, "
+            "write_parquet_file_sink as _mcp_write_parquet)",
+            "_mcp_reg_writer('parquet', _mcp_write_parquet)",
+            "_mcp_reg_inspector('.parquet', _mcp_inspect_parquet)",
+            "_mcp_reg_inspector('application/vnd.apache.parquet', _mcp_inspect_parquet)",
             "db = _MCPLazyDuckDB(lambda: _mcp_create_duckdb("
-            f"scratch_dir={str(scratch_dir)!r}, "
+            f"scratch_dir={scratch_posix!r}, "
             f"memory_limit=_duck_os.environ.get({ENV_DUCKDB_MEMORY_LIMIT!r}, "
             f"{self.memory_limit!r}), "
             f"threads=int(_duck_os.environ.get({ENV_DUCKDB_THREADS!r}, {str(self.threads)!r})), "
             f"allow_external_access=_duck_os.environ.get({ENV_DUCKDB_ALLOW_EXTERNAL!r}) == '1'))",
+            "_duck_atexit.register(db.close)",
             "def load_handle(handle, *, view=None):",
             f"    return _mcp_load_handle(handle, con=db._get(), view=view, "
-            f"scratch_dir={str(scratch_dir)!r})",
+            f"scratch_dir={scratch_posix!r})",
         )
 
     def _get_or_create_run_conn(self, *, run_id: str, scratch_dir: Path) -> Any:

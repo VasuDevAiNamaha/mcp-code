@@ -176,11 +176,13 @@ class MCPCodeSandboxBackend(_SandboxBase):
         *,
         shell: str = "auto",
         host_override: str | None = None,
+        extra_env: dict[str, str] | None = None,
     ) -> None:
         self._inner = inner
         self._broker = broker
         self._shell = shell
         self._host_override = host_override
+        self._extra_env = dict(extra_env) if extra_env else {}
 
     @property
     def id(self) -> str:
@@ -267,6 +269,8 @@ class MCPCodeSandboxBackend(_SandboxBase):
             return False
         bridge_env = self._broker.sandbox_env()
         inner_env.update(bridge_env)
+        if self._extra_env:
+            inner_env.update(self._extra_env)
         bin_dir = str(Path(sys.executable).parent)
         existing_path = inner_env.get("PATH") or inner_env.get("Path") or ""
         if bin_dir not in existing_path.split(os.pathsep):
@@ -277,6 +281,8 @@ class MCPCodeSandboxBackend(_SandboxBase):
 
     def _execute_env(self) -> dict[str, str]:
         env = self._broker.sandbox_env(host_override=self._host_override)
+        if self._extra_env:
+            env.update(self._extra_env)
         if self._host_override is None:
             resolved = (
                 ("windows" if os.name == "nt" else "posix")
@@ -532,6 +538,8 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
         if bin_dir not in existing_path.split(os.pathsep):
             base["PATH"] = f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else bin_dir
         base.update(self.broker_env(host_override=host_override))
+        for ext in self.runner.extensions:
+            base.update(ext.sandbox_env(run_id="", host_override=host_override))
         if extra_env:
             base.update(extra_env)
         return base
@@ -544,11 +552,16 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
         host_override: str | None = None,
     ) -> MCPCodeSandboxBackend:
         """Wrap any DeepAgents ``SandboxBackendProtocol`` (LocalShell, Docker, Modal, E2B)."""
+        broker = self.runner.broker
+        ext_env: dict[str, str] = {}
+        for ext in self.runner.extensions:
+            ext_env.update(ext.sandbox_env(run_id="", host_override=host_override))
         return self.backend_wrapper_cls(
             inner_backend,
-            self.runner.broker,
+            broker,
             shell=shell,
             host_override=host_override,
+            extra_env=ext_env or None,
         )
 
     def system_prompt(
@@ -570,11 +583,13 @@ class MCPCodeDeepAgent(BaseSDKIntegration):
             f"search tools via `{self.backend_wrapper_cls.virtual_search_prefix}?q=<keywords>`.)"
         )
         prefix = f"{base_prompt.strip()}\n\n" if base_prompt.strip() else ""
+        ext_docs = [doc.strip() for ext in self.runner.extensions if (doc := ext.prompt_docs())]
+        ext_suffix = ("\n\n" + "\n\n".join(ext_docs)) if ext_docs else ""
         if should_include:
             rendered = self.runner.renderer.render_registry(self.registry, standalone=True)
-            return f"{prefix}{guidance}\n\n```python\n{rendered}\n```"
+            return f"{prefix}{guidance}\n\n```python\n{rendered}\n```{ext_suffix}"
         summary = self.runner.list_connectors()
-        return f"{prefix}{guidance}\n\nConnected servers:\n{summary}"
+        return f"{prefix}{guidance}\n\nConnected servers:\n{summary}{ext_suffix}"
 
     def tools(self, *, inline_api: bool | None = None) -> list[Any]:
         """Optional tool-based fallback when DeepAgents uses a non-shell ``StateBackend``."""

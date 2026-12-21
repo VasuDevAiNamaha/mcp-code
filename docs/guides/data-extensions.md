@@ -120,6 +120,8 @@ class WarehouseExtension(BaseRuntimeExtension):
         return "Warehouse handles (`snowflake://...`) can be registered via ctx.register_handle()."
 ```
 
+> **Tip:** Host-side `file_writers()` and `artifact_inspectors()` are registered automatically for host and `InProcessSandbox` execution. When your extension is used inside isolated child processes (`SubprocessSandbox` or `DockerSandbox`), also register any script-side writers/inspectors in `prelude_lines()`. See [`examples/12_custom_extension_and_contracts.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/12_custom_extension_and_contracts.py) for a complete runnable reference.
+
 Register your wheel under `[project.entry-points."mcp_code.extensions"]` to enable config-driven loading in `mcp.json` (only installed entry points are resolved — arbitrary import strings from JSON are never evaluated, and `${ENV_VAR}` placeholders are expanded strictly on the host):
 
 ```json

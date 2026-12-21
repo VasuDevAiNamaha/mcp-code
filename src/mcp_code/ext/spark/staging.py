@@ -130,27 +130,29 @@ class RemoteStageSpillStore:
         )
 
 
-def _unpack_handle(handle: Any) -> tuple[str, str, str]:
-    """Return ``(uri_or_path, kind, format_hint)`` from a ToolResult, manifest, or ArtifactRef."""
+def _unpack_handle(handle: Any) -> tuple[str, str, str, str]:
+    """Return ``(uri_or_path, kind, format_hint, relative_path)`` from a data handle."""
     if isinstance(handle, ToolResult):
         return _unpack_handle(handle.data)
     if isinstance(handle, ArtifactRef):
         fmt = str(handle.metadata.get("format", ""))
-        return handle.uri or handle.path, handle.kind, fmt
+        rel = str(handle.metadata.get("relative_path", "") or "")
+        return handle.uri or handle.path, handle.kind, fmt, rel
     if isinstance(handle, Path):
-        return handle.as_uri(), "file", handle.suffix.lstrip(".").lower()
+        return handle.as_uri(), "file", handle.suffix.lstrip(".").lower(), ""
     if isinstance(handle, str):
-        return handle, "handle", Path(urlsplit(handle).path).suffix.lstrip(".").lower()
+        return handle, "handle", Path(urlsplit(handle).path).suffix.lstrip(".").lower(), ""
     if isinstance(handle, Mapping):
         if "handle" in handle and isinstance(handle["handle"], Mapping):
             return _unpack_handle(handle["handle"])
         meta = handle.get("metadata")
         fmt = str(meta.get("format", "")) if isinstance(meta, Mapping) else ""
+        rel = str(meta.get("relative_path", "") or "") if isinstance(meta, Mapping) else ""
         loc = str(handle.get("uri") or handle.get("path") or "")
         kind = str(handle.get("kind", "handle"))
         if loc and not fmt:
             fmt = Path(urlsplit(loc).path).suffix.lstrip(".").lower()
-        return loc, kind, fmt
+        return loc, kind, fmt, rel
     raise ValueError(f"Unsupported Spark data handle: {type(handle).__name__}")
 
 
@@ -196,8 +198,8 @@ def load_spark_handle(
       and raise an actionable error above that ceiling recommending
       :class:`RemoteStageSpillStore` or :class:`~mcp_code.ext.duckdb.DuckDBExtension`.
     """
-    loc, kind, fmt = _unpack_handle(handle)
-    if not loc:
+    loc, kind, fmt, rel_path = _unpack_handle(handle)
+    if not loc and not rel_path:
         raise ValueError("Data handle has no URI or path")
 
     parsed = urlsplit(loc)
@@ -219,14 +221,24 @@ def load_spark_handle(
     elif kind == "table" and not scheme:
         df = spark.table(loc)
     else:
-        # Local file path / file:// URI
+        # Local file path / file:// URI (with cross-OS host->container relative_path fallback)
         raw_local = url2pathname(parsed.path) if scheme == "file" else loc
         resolved_scratch = scratch_dir or os.environ.get("MCP_CODE_SCRATCH_DIR")
-        local_path = (
-            resolve_contained_path(raw_local, Path(resolved_scratch))
-            if resolved_scratch
-            else Path(raw_local).resolve()
-        )
+        if resolved_scratch:
+            scratch_root = Path(resolved_scratch)
+            try:
+                local_path = resolve_contained_path(raw_local, scratch_root)
+            except ValueError:
+                if rel_path:
+                    local_path = resolve_contained_path(rel_path, scratch_root)
+                else:
+                    raise
+            if not local_path.exists() and rel_path:
+                alt = resolve_contained_path(rel_path, scratch_root)
+                if alt.exists():
+                    local_path = alt
+        else:
+            local_path = Path(raw_local).resolve()
         if not is_remote_cluster:
             if fmt == "parquet" or local_path.suffix.lower() == ".parquet":
                 df = spark.read.parquet(local_path.as_posix())

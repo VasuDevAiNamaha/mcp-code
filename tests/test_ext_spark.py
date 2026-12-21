@@ -438,3 +438,28 @@ def test_remote_stage_spill_store_and_spark_handle_locality(tmp_path: Path) -> N
             max_local_bytes=5,
             scratch_dir=tmp_path,
         )
+
+    # Cross-OS host->container relative_path fallback works in load_spark_handle too
+    foreign_spark_handle = {
+        "path": r"C:\ForeignHost\Temp\small.jsonl",
+        "uri": "file:///C:/ForeignHost/Temp/small.jsonl",
+        "kind": "dataset",
+        "metadata": {"format": "jsonl", "relative_path": "small.jsonl"},
+    }
+    assert (
+        load_spark_handle(
+            fake_spark, foreign_spark_handle, is_remote_cluster=True, scratch_dir=tmp_path
+        )
+        == "df:local:2"
+    )
+
+
+def test_spark_factory_monty_kwargs_and_posix_atexit_prelude() -> None:
+    ext = SparkExtension.from_remote("127.0.0.1:15002", enable_monty_sql=True, monty_max_rows=75)
+    assert ext.enable_monty_sql is True
+    assert ext.monty_max_rows == 75
+
+    prelude = "\n".join(ext.prelude_lines(Path("/scratch")))
+    assert "'/scratch'" in prelude
+    assert "atexit" in prelude
+    assert "spark.close" in prelude
