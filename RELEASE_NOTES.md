@@ -20,5 +20,5 @@ pip install "mcp-code[fast]>=0.2.2"
 ### Links
 
 - **PyPI:** https://pypi.org/project/mcp-code/0.2.2/
-- **Documentation:** https://vasudevainamaha.github.io/mcp-code/
-- **Full Changelog:** https://github.com/VasuDevAiNamaha/mcp-code/compare/v0.2.1...v0.2.2
+- **Documentation:** https://byvasu.github.io/mcp-code/
+- **Full Changelog:** https://github.com/byvasu/mcp-code/compare/v0.2.1...v0.2.2

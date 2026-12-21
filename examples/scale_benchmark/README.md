@@ -43,7 +43,7 @@ Compiled raw outputs: [`results/summary.json`](results/summary.json) · [`result
 ## Reproduce Locally
 
 ```bash
-git clone https://github.com/VasuDevAiNamaha/mcp-code.git
+git clone https://github.com/byvasu/mcp-code.git
 cd mcp-code/examples/scale_benchmark
 uv sync
 
