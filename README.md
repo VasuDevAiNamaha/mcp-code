@@ -76,6 +76,9 @@ with MCPRegistry.from_config("mcp.json") as registry:
 | Extra | Install Command | Provides |
 | :--- | :--- | :--- |
 | **Monty Sandbox** | `pip install "mcp-code[monty]"` | `MontySandbox` zero-FS, zero-network pure-Python isolate |
+| **Fast JSON** | `pip install "mcp-code[fast]"` | `orjson` + `msgspec` accelerated bridge & spill serialization |
+| **DuckDB / Data** | `pip install "mcp-code[duckdb]"` or `"mcp-code[data]"` | `DuckDBExtension`, `ParquetSpillStore` (ZSTD Parquet), footer-only `inspect_parquet` |
+| **Spark Connect** | `pip install "mcp-code[spark]"` | Zero-JVM `SparkExtension`, host `SparkConnectProxy`, `SparkPolicyGate`, `RemoteStageSpillStore` |
 | **LangGraph / LangChain** | `pip install "mcp-code[langgraph]"` | `MCPCodeLangGraph` (`ToolMessage` artifacts or `Command` routing) |
 | **LangChain DeepAgents** | `pip install "mcp-code[deepagents]"` | `MCPCodeDeepAgent` (`SandboxBackendProtocol` wrapper + `/mcp/API.py` & `/mcp/search`) |
 | **Google ADK** | `pip install "mcp-code[google-adk]"` | `MCPCodeADK` (`BaseCodeExecutor` + session state/artifact sync) |
