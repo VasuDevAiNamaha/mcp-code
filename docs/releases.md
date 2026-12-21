@@ -12,7 +12,7 @@ Performance, sandbox startup latency, search ranking, and cross-SDK ergonomics r
 
 ## `v0.2.1` — 2026-12-21
 
-Documentation, PyPI metadata, and visual identity refresh ([#34](https://github.com/VasuDevAiNamaha/mcp-code/pull/34)).
+Documentation, PyPI metadata, and visual identity refresh ([#34](https://github.com/byvasu/mcp-code/pull/34)).
 
 - **Theme-Aware Light/Dark Wordmarks:** Transparent Charcoal (`#18181B`) and Emerald (`#059669` / `#34D399`) `>_ mcp-code` SVG wordmarks, matching icons, and live PyPI / GitHub Release badges.
 - **Updated README & Docs Homepage:** Replaced the inline benchmark table with a concise Sandboxes, Tool Search, and Architecture overview.
@@ -21,7 +21,7 @@ Documentation, PyPI metadata, and visual identity refresh ([#34](https://github.
 
 ## `v0.2.0` — 2026-12-21
 
-Security hardening, `MontySandbox`, BM25/regex tool discovery, persistent HTTP/1.1 & Unix-domain socket bridge transport, and concurrency/reliability fixes ([#20](https://github.com/VasuDevAiNamaha/mcp-code/issues/20)–[#27](https://github.com/VasuDevAiNamaha/mcp-code/issues/27)).
+Security hardening, `MontySandbox`, BM25/regex tool discovery, persistent HTTP/1.1 & Unix-domain socket bridge transport, and concurrency/reliability fixes ([#20](https://github.com/byvasu/mcp-code/issues/20)–[#27](https://github.com/byvasu/mcp-code/issues/27)).
 
 - **Hardened Sandboxes & `MontySandbox`:** `SubprocessSandbox` filters host env via `DEFAULT_ENV_ALLOWLIST` by default; `DockerSandbox` enables `--cap-drop=ALL`, `--read-only`, `--pids-limit`, non-root `--user`, mode-`0600` `--env-file`, forced timeout cleanup, and `--network=none` over Unix-domain sockets; added `MontySandbox` (`mcp-code[monty]`) for zero-filesystem, zero-network pure-Python execution.
 - **BM25 & Regex Tool Search:** Zero-dependency `BM25ToolSearcher` with `search_tools()`, paginated `inspect_connector()`, `search_mcp_tools` across LangGraph, Google ADK, and CrewAI, and `/mcp/search?q=...` in DeepAgents.
@@ -42,7 +42,7 @@ Documentation, pure icon-only brand mark, and verified middleware & caching guid
 
 ## `v0.1.3` — 2026-12-13
 
-At-scale DX, MCP 2.3 typed schema rendering, host-side read caching, authentication architecture documentation, and the compiled `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/VasuDevAiNamaha/mcp-code/issues/16)).
+At-scale DX, MCP 2.3 typed schema rendering, host-side read caching, authentication architecture documentation, and the compiled `S1`–`S5` scale benchmark suite ([Issue #16](https://github.com/byvasu/mcp-code/issues/16)).
 
 - **MCP 2.3 `ToolResult[T]` & `outputSchema` Rendering:** `ToolResult(Generic[T])` (PEP 696 `default=Any`, backwards-compatible under `mypy --strict`) preserves `ResourceLink` (`meta["resources"]`) and binary attachments (`ImageContent`, `AudioContent`, `BlobResourceContents` in `meta["attachments"]`). `PythonClassRenderer` unwraps MCP 2.3's `{"type": "object", "properties": {"result": <inner>}}` envelope into exact return annotations (`ToolResult[str]`, `ToolResult[list[dict[str, Any]]]`) and 1-level field/item shapes — cutting `S2`–`S4` benchmark runs by **1 full LLM turn** and up to **-33.3% tokens**.
 - **Host-Side `CacheMiddleware`:** Session-scoped LRU + TTL cache (`cache=True` default on SDK adapters) for `read_only` tools with automatic per-server invalidation on writes, never caching errors (`res.meta["cached"] = True`).
@@ -83,4 +83,4 @@ Initial public alpha release of **`mcp-code`** — built directly on the officia
 - **Zero-Secret Host Bridge & Pluggable Sandboxes:** `MCPHostBroker`, `BridgeBackend`, `connect()`, `SubprocessSandbox`, `DockerSandbox`, `InProcessSandbox`.
 - **Per-SDK Integrations (`BaseSDKIntegration`):** `MCPCodeLangGraph`, `MCPCodeDeepAgent`, `MCPCodeADK`, and `MCPCodeCrewAI`.
 
-See the full [CHANGELOG.md](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/CHANGELOG.md) on GitHub.
+See the full [CHANGELOG.md](https://github.com/byvasu/mcp-code/blob/main/CHANGELOG.md) on GitHub.

@@ -2,7 +2,7 @@
 
 Middleware wraps every MCP tool call in an async pipeline: `(request, call_next) -> ToolResult`. You can attach middleware to a single `Connector` or `ToolCaller` call, to an entire `MCPRegistry`, or to an `MCPHostBroker` / agent SDK adapter so every sandboxed agent call inherits the same caching, retries, policies, and audit logging.
 
-Every example on this page is verified end-to-end in [`examples/09_middleware_and_caching.py`](https://github.com/VasuDevAiNamaha/mcp-code/blob/main/examples/09_middleware_and_caching.py).
+Every example on this page is verified end-to-end in [`examples/09_middleware_and_caching.py`](https://github.com/byvasu/mcp-code/blob/main/examples/09_middleware_and_caching.py).
 
 ---
 
