@@ -395,6 +395,28 @@ def load_handle(
     return rel
 
 
+class _LazyDuckDBConnection:
+    """Defers ``import duckdb`` and connection setup until script code actually uses ``db``."""
+
+    def __init__(self, factory: Callable[[], Any]) -> None:
+        self._factory = factory
+        self._con: Any = None
+
+    def _get(self) -> Any:
+        if self._con is None:
+            self._con = self._factory()
+        return self._con
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._get(), name)
+
+    def close(self) -> None:
+        if self._con is not None:
+            with contextlib.suppress(Exception):
+                self._con.close()
+            self._con = None
+
+
 class DuckDBExtension(BaseRuntimeExtension):
     """Tier-1 local analytical compute extension for ``mcp-code`` (1 MB - 50 GB).
 
@@ -477,16 +499,17 @@ class DuckDBExtension(BaseRuntimeExtension):
         return (
             "import os as _duck_os",
             "from mcp_code.ext.duckdb import ("
+            "_LazyDuckDBConnection as _MCPLazyDuckDB, "
             "create_duckdb_connection as _mcp_create_duckdb, "
             "load_handle as _mcp_load_handle)",
-            "db = _mcp_create_duckdb("
+            "db = _MCPLazyDuckDB(lambda: _mcp_create_duckdb("
             f"scratch_dir={str(scratch_dir)!r}, "
             f"memory_limit=_duck_os.environ.get({ENV_DUCKDB_MEMORY_LIMIT!r}, "
             f"{self.memory_limit!r}), "
             f"threads=int(_duck_os.environ.get({ENV_DUCKDB_THREADS!r}, {str(self.threads)!r})), "
-            f"allow_external_access=_duck_os.environ.get({ENV_DUCKDB_ALLOW_EXTERNAL!r}) == '1')",
+            f"allow_external_access=_duck_os.environ.get({ENV_DUCKDB_ALLOW_EXTERNAL!r}) == '1'))",
             "def load_handle(handle, *, view=None):",
-            f"    return _mcp_load_handle(handle, con=db, view=view, "
+            f"    return _mcp_load_handle(handle, con=db._get(), view=view, "
             f"scratch_dir={str(scratch_dir)!r})",
         )
 
@@ -569,7 +592,8 @@ class DuckDBExtension(BaseRuntimeExtension):
             parts.append(spill_note)
         parts.append(
             "Query spilled data with SQL (`load_handle(res, view='t'); "
-            "db.sql('SELECT ... FROM t').fetchall()` or `db.execute(...).fetchone()`) "
+            "db.sql('SELECT ... FROM t').fetchall()` or `db.execute(...).fetchone()` - "
+            "note: never call `db.sql(...).fetchone()` in DuckDB 2.x) "
             "and return only compact summaries via `ctx.return_result(...)`."
         )
         return " ".join(parts)

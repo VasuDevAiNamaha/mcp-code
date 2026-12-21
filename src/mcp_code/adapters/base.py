@@ -28,7 +28,9 @@ _PREBOUND_SCOPE_NOTE = (
     "Runtime scope: all listed connector instances, `scratch_dir` (`pathlib.Path`), "
     "`ToolCaller`, and `ctx` are already pre-bound in scope — DO NOT `import` them "
     "(only use `from mcp_code import connect` when running standalone scripts outside "
-    "`run_mcp_code`). Always invoke the execution tool rather than returning unexecuted code."
+    "`run_mcp_code`). Each `run_mcp_code` invocation runs in a fresh Python process, "
+    "so combine dependent steps in one script (or persist small state via `ctx.set_state`). "
+    "Always invoke the execution tool rather than returning unexecuted code."
 )
 _PROGRESSIVE_SEARCH_NOTE = (
     "Discovery: use `search_mcp_tools(query)` (or `list_mcp_connectors` / "

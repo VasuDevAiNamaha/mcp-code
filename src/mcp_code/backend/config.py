@@ -24,8 +24,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from mcp import StdioServerParameters
-
 from mcp_code._env import build_clean_env
 from mcp_code.errors import ConfigError
 
@@ -83,6 +81,8 @@ def target_from_entry(name: str, entry: Mapping[str, Any]) -> Any:
     """Build an ``mcp.Client`` target (URL transport or stdio params) for one entry."""
     entry = expand_env(dict(entry))
     if "command" in entry:
+        from mcp import StdioServerParameters
+
         args = entry.get("args", [])
         if not isinstance(args, list):
             raise ConfigError(f"Server {name!r}: 'args' must be a list")
