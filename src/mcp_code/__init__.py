@@ -18,8 +18,20 @@ if TYPE_CHECKING:
     from mcp_code.broker import MCPHostBroker
     from mcp_code.caller import CallItem, ToolCaller
     from mcp_code.connector import BoundTool, Connector
-    from mcp_code.context import AgentContext
-    from mcp_code.envelope import ArtifactRef, ContextBudgetGuard, ControlSignal, ExecutionEnvelope
+    from mcp_code.context import (
+        AgentContext,
+        ArtifactInspection,
+        ArtifactInspector,
+        register_artifact_inspector,
+        unregister_artifact_inspector,
+    )
+    from mcp_code.envelope import (
+        ArtifactKind,
+        ArtifactRef,
+        ContextBudgetGuard,
+        ControlSignal,
+        ExecutionEnvelope,
+    )
     from mcp_code.errors import (
         ConfigError,
         MCPCodeError,
@@ -28,16 +40,27 @@ if TYPE_CHECKING:
         ToolCallError,
         UnknownToolError,
     )
+    from mcp_code.extensions import (
+        ENTRY_POINT_GROUP,
+        BaseRuntimeExtension,
+        RuntimeExtension,
+        discover_extension_factories,
+        load_extension,
+        load_extensions_from_config,
+    )
     from mcp_code.middleware import (
         BaseMiddleware,
         CacheMiddleware,
         DryRun,
         FileSink,
+        FileWriter,
         Middleware,
         PolicyGate,
         Retry,
         Trace,
         Transform,
+        register_file_writer,
+        unregister_file_writer,
     )
     from mcp_code.registry import MCPRegistry, connect
     from mcp_code.render import PythonClassRenderer, render_connector_class, render_registry_api
@@ -53,6 +76,12 @@ if TYPE_CHECKING:
         SubprocessSandbox,
     )
     from mcp_code.search import BM25ToolSearcher, SearchMatch, ToolSearcher
+    from mcp_code.spill import (
+        LocalJsonlSpillStore,
+        SpillMiddleware,
+        SpillStore,
+        build_data_manifest,
+    )
     from mcp_code.types import CallRequest, ToolCallRecord, ToolResult, ToolSpec
 
 try:
@@ -96,18 +125,37 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "BaseMiddleware": ("mcp_code.middleware", "BaseMiddleware"),
     "CacheMiddleware": ("mcp_code.middleware", "CacheMiddleware"),
     "FileSink": ("mcp_code.middleware", "FileSink"),
+    "FileWriter": ("mcp_code.middleware", "FileWriter"),
+    "register_file_writer": ("mcp_code.middleware", "register_file_writer"),
+    "unregister_file_writer": ("mcp_code.middleware", "unregister_file_writer"),
     "Retry": ("mcp_code.middleware", "Retry"),
     "Transform": ("mcp_code.middleware", "Transform"),
     "Trace": ("mcp_code.middleware", "Trace"),
     "DryRun": ("mcp_code.middleware", "DryRun"),
     "PolicyGate": ("mcp_code.middleware", "PolicyGate"),
+    # Runtime Extensions & Host Spilling
+    "ENTRY_POINT_GROUP": ("mcp_code.extensions", "ENTRY_POINT_GROUP"),
+    "RuntimeExtension": ("mcp_code.extensions", "RuntimeExtension"),
+    "BaseRuntimeExtension": ("mcp_code.extensions", "BaseRuntimeExtension"),
+    "discover_extension_factories": ("mcp_code.extensions", "discover_extension_factories"),
+    "load_extension": ("mcp_code.extensions", "load_extension"),
+    "load_extensions_from_config": ("mcp_code.extensions", "load_extensions_from_config"),
+    "SpillStore": ("mcp_code.spill", "SpillStore"),
+    "LocalJsonlSpillStore": ("mcp_code.spill", "LocalJsonlSpillStore"),
+    "SpillMiddleware": ("mcp_code.spill", "SpillMiddleware"),
+    "build_data_manifest": ("mcp_code.spill", "build_data_manifest"),
     # Agent Context, Runner, Live Class Renderer & Envelope
     "ScriptRunner": ("mcp_code.runner", "ScriptRunner"),
     "AgentContext": ("mcp_code.context", "AgentContext"),
+    "ArtifactInspection": ("mcp_code.context", "ArtifactInspection"),
+    "ArtifactInspector": ("mcp_code.context", "ArtifactInspector"),
+    "register_artifact_inspector": ("mcp_code.context", "register_artifact_inspector"),
+    "unregister_artifact_inspector": ("mcp_code.context", "unregister_artifact_inspector"),
     "PythonClassRenderer": ("mcp_code.render", "PythonClassRenderer"),
     "render_connector_class": ("mcp_code.render", "render_connector_class"),
     "render_registry_api": ("mcp_code.render", "render_registry_api"),
     "ExecutionEnvelope": ("mcp_code.envelope", "ExecutionEnvelope"),
+    "ArtifactKind": ("mcp_code.envelope", "ArtifactKind"),
     "ArtifactRef": ("mcp_code.envelope", "ArtifactRef"),
     "ControlSignal": ("mcp_code.envelope", "ControlSignal"),
     "ContextBudgetGuard": ("mcp_code.envelope", "ContextBudgetGuard"),
@@ -127,11 +175,16 @@ _EXPORTS: dict[str, tuple[str, str]] = {
 
 __all__ = [
     "DEFAULT_ENV_ALLOWLIST",
+    "ENTRY_POINT_GROUP",
     "AgentContext",
+    "ArtifactInspection",
+    "ArtifactInspector",
+    "ArtifactKind",
     "ArtifactRef",
     "BM25ToolSearcher",
     "BaseBackend",
     "BaseMiddleware",
+    "BaseRuntimeExtension",
     "BaseSandbox",
     "BoundTool",
     "BridgeBackend",
@@ -147,7 +200,9 @@ __all__ = [
     "DryRun",
     "ExecutionEnvelope",
     "FileSink",
+    "FileWriter",
     "InProcessSandbox",
+    "LocalJsonlSpillStore",
     "MCPBackend",
     "MCPCodeError",
     "MCPHostBroker",
@@ -158,11 +213,14 @@ __all__ = [
     "PolicyViolation",
     "PythonClassRenderer",
     "Retry",
+    "RuntimeExtension",
     "Sandbox",
     "SandboxResult",
     "ScriptRunner",
     "SearchMatch",
     "ServerConnectionError",
+    "SpillMiddleware",
+    "SpillStore",
     "SubprocessSandbox",
     "ToolCallError",
     "ToolCallRecord",
@@ -174,11 +232,19 @@ __all__ = [
     "Transform",
     "UnknownToolError",
     "__version__",
+    "build_data_manifest",
     "connect",
+    "discover_extension_factories",
     "expand_env",
     "load_config",
+    "load_extension",
+    "load_extensions_from_config",
+    "register_artifact_inspector",
+    "register_file_writer",
     "render_connector_class",
     "render_registry_api",
+    "unregister_artifact_inspector",
+    "unregister_file_writer",
 ]
 
 

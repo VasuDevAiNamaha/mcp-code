@@ -15,7 +15,7 @@ from mcp_code.middleware import DryRun, FileSink, Middleware, PolicyGate, Retry,
 __all__ = ["ErrorPolicy", "FileFormat", "PipelineMixin"]
 
 ErrorPolicy = Literal["raise", "collect"]
-FileFormat = Literal["json", "jsonl", "text"]
+FileFormat = str
 
 
 class PipelineMixin(ABC):

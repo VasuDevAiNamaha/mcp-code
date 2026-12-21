@@ -19,7 +19,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
 
 from mcp_code._env import (
     DEFAULT_ENV_ALLOWLIST,
@@ -30,8 +30,11 @@ from mcp_code._env import (
 from mcp_code._exec import exec_script_source
 from mcp_code.broker import MCPHostBroker
 from mcp_code.caller import ToolCaller
-from mcp_code.context import ENV_RESULT_FILE, AgentContext
+from mcp_code.context import ENV_RESULT_FILE, AgentContext, ArtifactInspector
 from mcp_code.types import ToolSpec
+
+if TYPE_CHECKING:
+    from mcp_code.extensions import RuntimeExtension
 
 __all__ = [
     "BaseSandbox",
@@ -71,6 +74,7 @@ class Sandbox(Protocol):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         """Execute ``code`` connected to ``broker`` and return captured output."""
 
@@ -86,7 +90,13 @@ class BaseSandbox(ABC):
 
     container_scratch_prefix: ClassVar[str | None] = None
 
-    def build_prelude(self, prebind_connectors: Sequence[str], scratch_dir: Path) -> str:
+    def build_prelude(
+        self,
+        prebind_connectors: Sequence[str],
+        scratch_dir: Path,
+        *,
+        extensions: Sequence[RuntimeExtension] = (),
+    ) -> str:
         """Build the Python prelude injected before agent code. Override to customize."""
         lines = [
             "from pathlib import Path as _MCPPath",
@@ -98,10 +108,19 @@ class BaseSandbox(ABC):
         for name in prebind_connectors:
             if name.isidentifier():
                 lines.append(f"{name} = connect({name!r})")
+        for ext in extensions:
+            lines.extend(ext.prelude_lines(scratch_dir))
         return "\n".join(lines) + "\n\n"
 
-    def prepare_code(self, code: str, prebind_connectors: Sequence[str], scratch_dir: Path) -> str:
-        prelude = self.build_prelude(prebind_connectors, scratch_dir)
+    def prepare_code(
+        self,
+        code: str,
+        prebind_connectors: Sequence[str],
+        scratch_dir: Path,
+        *,
+        extensions: Sequence[RuntimeExtension] = (),
+    ) -> str:
+        prelude = self.build_prelude(prebind_connectors, scratch_dir, extensions=extensions)
         return f"{prelude}_mcp_exec_script_source({code!r}, globals(), ctx)\n"
 
     @abstractmethod
@@ -115,6 +134,7 @@ class BaseSandbox(ABC):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         """Execute ``code`` connected to ``broker`` and return captured output."""
         raise NotImplementedError
@@ -154,21 +174,25 @@ class SubprocessSandbox(BaseSandbox):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         scratch_dir.mkdir(parents=True, exist_ok=True)
         result_file.parent.mkdir(parents=True, exist_ok=True)
         script_path = result_file.with_suffix(".py")
         script_path.write_text(
-            self.prepare_code(code, prebind_connectors, scratch_dir),
+            self.prepare_code(code, prebind_connectors, scratch_dir, extensions=extensions),
             encoding="utf-8",
         )
 
+        run_id = (extra_env or {}).get(ENV_RUN_ID, "")
         overlay: dict[str, str] = {
             **broker.sandbox_env(),
             ENV_RESULT_FILE: str(result_file),
             "MCP_CODE_SCRATCH_DIR": str(scratch_dir),
             **(dict(extra_env) if extra_env else {}),
         }
+        for ext in extensions:
+            overlay.update(ext.sandbox_env(run_id=run_id))
         env = build_clean_env(
             allowlist=self.env_allowlist,
             extra=overlay,
@@ -251,6 +275,8 @@ class DockerSandbox(BaseSandbox):
         env_file: Path,
         container_script: Path,
         env: dict[str, str],
+        extensions: Sequence[RuntimeExtension] = (),
+        run_id: str = "",
     ) -> list[str]:
         cmd: list[str] = [
             "docker",
@@ -293,6 +319,26 @@ class DockerSandbox(BaseSandbox):
             cmd.extend(["--add-host", f"{self.host_gateway}:host-gateway"])
             env.update(broker.sandbox_env(host_override=self.host_gateway))
 
+        for ext in extensions:
+            ext_sockets = ext.unix_sockets()
+            if ext_sockets:
+                for host_sock, container_sock in ext_sockets.items():
+                    cmd.extend(["-v", f"{host_sock.resolve()}:{container_sock}"])
+                env.update(
+                    ext.sandbox_env(
+                        run_id=run_id,
+                        host_override=None if use_unix else self.host_gateway,
+                        unix_socket_overrides=ext_sockets,
+                    )
+                )
+            else:
+                env.update(
+                    ext.sandbox_env(
+                        run_id=run_id,
+                        host_override=None if use_unix else self.host_gateway,
+                    )
+                )
+
         if self.mount_mcp_code:
             pkg_parent = Path(__file__).resolve().parent.parent
             cmd.extend(["-v", f"{pkg_parent}:/opt/mcp_code_pkg:ro"])
@@ -327,6 +373,7 @@ class DockerSandbox(BaseSandbox):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         scratch_dir.mkdir(parents=True, exist_ok=True)
         result_file.parent.mkdir(parents=True, exist_ok=True)
@@ -335,10 +382,11 @@ class DockerSandbox(BaseSandbox):
         container_script = container_result.with_suffix(".py")
         host_script = result_file.with_suffix(".py")
         host_script.write_text(
-            self.prepare_code(code, prebind_connectors, Path("/scratch")),
+            self.prepare_code(code, prebind_connectors, Path("/scratch"), extensions=extensions),
             encoding="utf-8",
         )
 
+        run_id = (extra_env or {}).get(ENV_RUN_ID, "")
         env: dict[str, str] = {
             ENV_RESULT_FILE: container_result.as_posix(),
             "MCP_CODE_SCRATCH_DIR": "/scratch",
@@ -354,6 +402,8 @@ class DockerSandbox(BaseSandbox):
             env_file=env_file,
             container_script=container_script,
             env=env,
+            extensions=extensions,
+            run_id=run_id,
         )
         write_env_file(env_file, env)
 
@@ -429,6 +479,8 @@ class MontySandbox(BaseSandbox):
             "class _MCPCtx:",
             "    def return_result(self, value):",
             "        return _mcp_ctx_return(value)",
+            "    def register_handle(self, name, uri, **kwargs):",
+            "        return _mcp_ctx_register_handle(name, uri, kwargs)",
             "    def set_state(self, key, value):",
             "        _mcp_ctx_set_state(key, value)",
             "    def update_state(self, updates):",
@@ -470,6 +522,7 @@ class MontySandbox(BaseSandbox):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         try:
             import pydantic_monty as pm
@@ -481,9 +534,16 @@ class MontySandbox(BaseSandbox):
 
         scratch_dir.mkdir(parents=True, exist_ok=True)
         result_file.parent.mkdir(parents=True, exist_ok=True)
-        run_id = (extra_env or {}).get(ENV_RUN_ID)
-        ctx = AgentContext(result_file=result_file, scratch_dir=scratch_dir)
-        mws = list(broker._middlewares_for_call(run_id=run_id))
+        run_id = (extra_env or {}).get(ENV_RUN_ID) or ""
+        inspectors: dict[str, ArtifactInspector] = {}
+        for ext in extensions:
+            inspectors.update(ext.artifact_inspectors())
+        ctx = AgentContext(
+            result_file=result_file,
+            scratch_dir=scratch_dir,
+            artifact_inspectors=inspectors or None,
+        )
+        mws = list(broker._middlewares_for_call(run_id=run_id or None))
 
         connector_names = list(prebind_connectors or broker.registry.names)
         connectors = {name: broker.registry.connector(name).use(*mws) for name in connector_names}
@@ -508,6 +568,9 @@ class MontySandbox(BaseSandbox):
         def _ctx_return(value: Any) -> Any:
             return ctx.return_result(value)
 
+        def _ctx_register_handle(name: str, uri: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+            return ctx.register_handle(name, uri, **kwargs).to_dict()
+
         def _ctx_set_state(key: str, value: Any) -> None:
             ctx.set_state(key, value)
 
@@ -524,13 +587,18 @@ class MontySandbox(BaseSandbox):
             "max_feed_duration_secs": timeout_seconds,
             "max_recursion_depth": self.max_recursion_depth,
         }
-        external_lookup = {
+        external_lookup: dict[str, Any] = {
             "_mcp_call": _mcp_call,
             "_mcp_ctx_return": _ctx_return,
+            "_mcp_ctx_register_handle": _ctx_register_handle,
             "_mcp_ctx_set_state": _ctx_set_state,
             "_mcp_ctx_update_state": _ctx_update_state,
             "_mcp_ctx_set_control": _ctx_set_control,
         }
+        for ext in extensions:
+            for fn_name, fn in ext.monty_functions(run_id=run_id, scratch_dir=scratch_dir).items():
+                if fn_name not in external_lookup:
+                    external_lookup[fn_name] = fn
 
         try:
             with pm.Monty() as pool, pool.checkout(limits=limits) as session:
@@ -571,11 +639,19 @@ class InProcessSandbox(BaseSandbox):
         prebind_connectors: Sequence[str] = (),
         timeout_seconds: float = 30.0,
         extra_env: Mapping[str, str] | None = None,
+        extensions: Sequence[RuntimeExtension] = (),
     ) -> SandboxResult:
         scratch_dir.mkdir(parents=True, exist_ok=True)
-        run_id = (extra_env or {}).get(ENV_RUN_ID)
-        ctx = AgentContext(result_file=result_file, scratch_dir=scratch_dir)
-        mws = list(broker._middlewares_for_call(run_id=run_id))
+        run_id = (extra_env or {}).get(ENV_RUN_ID) or ""
+        inspectors: dict[str, ArtifactInspector] = {}
+        for ext in extensions:
+            inspectors.update(ext.artifact_inspectors())
+        ctx = AgentContext(
+            result_file=result_file,
+            scratch_dir=scratch_dir,
+            artifact_inspectors=inspectors or None,
+        )
+        mws = list(broker._middlewares_for_call(run_id=run_id or None))
 
         namespace: dict[str, Any] = {
             "__name__": "__mcp_code_script__",
@@ -586,6 +662,8 @@ class InProcessSandbox(BaseSandbox):
         }
         for cname in prebind_connectors or broker.registry.names:
             namespace[cname] = broker.registry.connector(cname).use(*mws)
+        for ext in extensions:
+            namespace.update(ext.in_process_globals(run_id=run_id, scratch_dir=scratch_dir))
 
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()

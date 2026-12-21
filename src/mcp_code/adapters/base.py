@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from typing_extensions import Self
 
 from mcp_code.envelope import ContextBudgetGuard, ExecutionEnvelope
+from mcp_code.extensions import RuntimeExtension, load_extensions_from_config
 from mcp_code.middleware import CacheMiddleware, Middleware, PolicyGate
 from mcp_code.registry import MCPRegistry
 from mcp_code.render import PythonClassRenderer
@@ -70,6 +71,7 @@ class BaseSDKIntegration:
         renderer: PythonClassRenderer | None = None,
         searcher: ToolSearcher | None = None,
         extra_middlewares: Sequence[Middleware] = (),
+        extensions: Sequence[RuntimeExtension] = (),
         max_context_chars: int = 16_000,
         evict_stderr: bool = True,
         retain_evicted_stderr: bool = True,
@@ -97,6 +99,7 @@ class BaseSDKIntegration:
             renderer=renderer,
             searcher=searcher,
             extra_middlewares=extra_middlewares,
+            extensions=extensions,
             max_context_chars=max_context_chars,
             evict_stderr=evict_stderr,
             retain_evicted_stderr=retain_evicted_stderr,
@@ -122,11 +125,14 @@ class BaseSDKIntegration:
         scratch_dir: str | Path | None = None,
         policy: PolicyGate | None = None,
         cache: CacheMiddleware | bool = True,
+        extensions: Sequence[RuntimeExtension] = (),
         max_context_chars: int = 16_000,
         timeout_seconds: float = 30.0,
         inline_threshold: int | None = DEFAULT_INLINE_THRESHOLD,
     ) -> Self:
-        """1-line factory: loads ``mcp.json`` and owns both registry and broker lifecycle."""
+        """1-line factory: loads ``mcp.json`` (including optional ``extensions``)."""
+        config_extensions = load_extensions_from_config(source)
+        merged_extensions = (*config_extensions, *extensions)
         registry = MCPRegistry.from_config(source)
         return cls(
             registry,
@@ -134,6 +140,7 @@ class BaseSDKIntegration:
             scratch_dir=scratch_dir,
             policy=policy,
             cache=cache,
+            extensions=merged_extensions,
             max_context_chars=max_context_chars,
             timeout_seconds=timeout_seconds,
             inline_threshold=inline_threshold,
@@ -230,6 +237,7 @@ class BaseSDKIntegration:
             notes.append(_MONTY_RUNTIME_NOTE)
         if not should_include and not self._api_inlined_in_tools:
             notes.append(_PROGRESSIVE_SEARCH_NOTE)
+        ext_docs = [doc.strip() for ext in self.runner.extensions if (doc := ext.prompt_docs())]
         notes_block = "\n".join(notes)
         if should_include:
             self._api_in_system_prompt = True
@@ -237,4 +245,6 @@ class BaseSDKIntegration:
             block = f"{header.rstrip()}\n\n{notes_block}\n\n```python\n{api}\n```"
         else:
             block = f"{header.rstrip()}\n\n{notes_block}"
+        if ext_docs:
+            block = f"{block}\n\n" + "\n\n".join(ext_docs)
         return f"{base.rstrip()}\n\n{block}" if base.strip() else block
