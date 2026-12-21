@@ -466,3 +466,23 @@ def test_artifact_ref_roundtrip() -> None:
     )
     rebuilt = ArtifactRef.from_dict(ref.to_dict())
     assert rebuilt == ref
+
+
+def test_subprocess_extensions_never_import_host_mcp_sdk(tmp_path: Path) -> None:
+    reg = MCPRegistry()
+    ext = _SampleExtension(multiplier=3)
+    with ScriptRunner(
+        reg,
+        sandbox=SubprocessSandbox(python_executable=sys.executable),
+        scratch_dir=tmp_path,
+        extensions=[ext],
+    ) as r:
+        env = r.run(
+            """
+import sys
+import mcp_code.extensions
+ctx.return_result({"mcp_loaded": "mcp" in sys.modules, "mult": sample_mult})
+"""
+        )
+        assert env.ok, env.stderr
+        assert env.llm_content == {"mcp_loaded": False, "mult": 3}

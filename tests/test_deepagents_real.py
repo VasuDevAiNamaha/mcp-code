@@ -351,3 +351,49 @@ def test_real_create_deep_agent_end_to_end(registry: MCPRegistry, tmp_path: Path
         assert "Fix auth race" in str(result["messages"][-1].content)
         assert len(mcp_da.trace) == 1
         assert mcp_da.trace[0].tool == "getJiraTicket"
+
+
+def test_deepagents_extension_prompt_and_env_propagation(
+    registry: MCPRegistry, tmp_path: Path
+) -> None:
+    from collections.abc import Mapping
+
+    from mcp_code import BaseRuntimeExtension
+
+    class _DummyExt(BaseRuntimeExtension):
+        name = "dummy_ext"
+
+        def sandbox_env(
+            self,
+            *,
+            run_id: str,
+            host_override: str | None = None,
+            unix_socket_overrides: Mapping[Path, str] | None = None,
+        ) -> Mapping[str, str]:
+            return {"MCP_CODE_DUMMY_EXT_TARGET": host_override or "127.0.0.1:9999"}
+
+        def prompt_docs(self) -> str:
+            return "DummyExt active: call helper()."
+
+    workspace = tmp_path / "ws_ext"
+    workspace.mkdir()
+    with MCPCodeDeepAgent(
+        registry,
+        scratch_dir=tmp_path / "scratch_ext",
+        extensions=[_DummyExt()],
+    ) as mcp_da:
+        env = mcp_da.safe_shell_env()
+        assert env["MCP_CODE_DUMMY_EXT_TARGET"] == "127.0.0.1:9999"
+
+        env_docker = mcp_da.safe_shell_env(host_override="host.docker.internal")
+        assert env_docker["MCP_CODE_DUMMY_EXT_TARGET"] == "host.docker.internal"
+
+        assert "DummyExt active: call helper()." in mcp_da.system_prompt()
+
+        inner = LocalShellBackend(root_dir=workspace, inherit_env=False, env=_local_shell_env())
+        wrapped = mcp_da.wrap_backend(inner)
+        exec_res = wrapped.execute(
+            "python -c \"import os; print(os.environ['MCP_CODE_DUMMY_EXT_TARGET'])\""
+        )
+        assert exec_res.exit_code == 0, exec_res.output
+        assert "127.0.0.1:9999" in exec_res.output

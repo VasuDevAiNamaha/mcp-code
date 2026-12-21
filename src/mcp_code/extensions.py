@@ -14,7 +14,6 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from mcp_code.backend.config import expand_env
 from mcp_code.errors import ConfigError
 
 if TYPE_CHECKING:
@@ -198,7 +197,12 @@ def load_extension(
         )
     raw_factory = resolved_factories[name]
     factory = raw_factory.load() if hasattr(raw_factory, "load") else raw_factory
-    expanded_cfg: dict[str, Any] = expand_env(dict(config), env=env) if config else {}
+    if config:
+        from mcp_code.backend.config import expand_env
+
+        expanded_cfg: dict[str, Any] = expand_env(dict(config), env=env)
+    else:
+        expanded_cfg = {}
     expanded_cfg.pop("disabled", None)
 
     if hasattr(factory, "from_config") and callable(factory.from_config):

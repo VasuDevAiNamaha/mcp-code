@@ -1,24 +1,27 @@
-## `mcp-code` v0.2.2
+## `mcp-code` v0.3.0
 
-Performance, sandbox startup latency, search ranking, and cross-SDK ergonomics release.
+Pluggable `RuntimeExtension` architecture, `DataHandle` / host-side `SpillMiddleware` data plane, Tier-1 `DuckDBExtension` (ZSTD Parquet), and Tier-2 zero-JVM `SparkExtension` (`SparkConnectProxy` + `SparkPolicyGate`).
 
 ### Highlights
 
-- **Lazy Package Imports & Pure-Stdlib Sandbox Children:** Switched `mcp_code` and `mcp_code.backend` to PEP 562 lazy loading and decoupled `exec_script_source` into `_exec.py` so `SubprocessSandbox` and `DockerSandbox` child scripts run purely on the standard library without importing the host `mcp` SDK.
-- **Auto-Progressive Discovery Default Across All SDKs:** Enabled `DEFAULT_INLINE_THRESHOLD = 30` by default on `BaseSDKIntegration` (`MCPCodeLangGraph`, `MCPCodeADK`, `MCPCodeCrewAI`, `MCPCodeDeepAgent`) with unified `_resolve_tool_mode()` logic, `inline_threshold=` on `from_config()`, concise `MontySandbox` runtime hints, and `/mcp/search` guidance for large catalogs in DeepAgents.
-- **Faster Cached `BM25ToolSearcher` with Read-Only Tie-Breaking:** Added per-spec weighted token caching, `operator.itemgetter` sorting, and read-only/lookup-verb tie-breaking for stronger recall and lower latency on 100–1,000+ tool catalogs.
-- **O(1) Tool Resolution, Bounded Artifact Reads & Optional `mcp-code[fast]` Extra:** Replaced linear tool scans in `Connector` and `ToolCaller` with O(1) dictionary indexes, cached `to_snake()`, bounded `AgentContext` artifact inspection to leading bytes (preventing memory spikes on large files), and added optional `orjson`/`msgspec` acceleration via `pip install "mcp-code[fast]"`.
+- **Full-Lifecycle `RuntimeExtension` & Safe Entry-Point Loader:** Added `RuntimeExtension`, `BaseRuntimeExtension`, and `load_extensions_from_config()` resolving strictly installed `mcp_code.extensions` entry points with host-only `${ENV_VAR}` expansion, wired into `ScriptRunner`, all 4 sandboxes (including multi-socket `--network=none` `DockerSandbox` and `MontySandbox` host callbacks), and all 4 SDK adapters.
+- **Generalized `DataHandle` Artifacts & Host-Side `SpillMiddleware`:** Extended `ArtifactRef` with `uri`, `kind`, `row_count`, and `metadata` alongside `ctx.register_handle()`, strict `file://` containment + URI-scheme allowlisting, pluggable `ArtifactInspector` / `FileSink` format writers, `LocalJsonlSpillStore`, and cross-OS host-to-container `relative_path` resolution.
+- **Tier-1 Columnar Analytics (`mcp_code.ext.duckdb`, `mcp-code[duckdb]` / `mcp-code[data]`):** Automatic host-side ZSTD Parquet spilling (`ParquetSpillStore`), footer-only `inspect_parquet()`, hardened memory-capped and directory-locked DuckDB connections (`db` + `load_handle()`), child-process `format="parquet"` support, and row-capped `sql()` / `load_view()` callbacks for `MontySandbox`.
+- **Tier-2 Zero-JVM Spark Connect (`mcp_code.ext.spark`, `mcp-code[spark]`):** Thin `pyspark-client` (~1.5 MB, zero JVM) routed through host-side `SparkConnectProxy` (TCP & `AF_UNIX`, zero secrets in sandbox) and unbypassable `SparkPolicyGate` (read-only, UDF/cross-join/table/path/compressed-plan guards, Arrow `.collect()` ceilings + opt-in spill, and timeout `InterruptRequest`), plus `RemoteStageSpillStore` and Databricks / EMR / Remote presets.
+- **Ready-to-Run Examples & Documentation:** Added [`docs/guides/data-extensions.md`](https://byvasu.github.io/mcp-code/guides/data-extensions/), [`examples/10_duckdb_parquet_spill_agent.py`](https://github.com/byvasu/mcp-code/blob/main/examples/10_duckdb_parquet_spill_agent.py), [`examples/11_spark_connect_zero_secret_agent.py`](https://github.com/byvasu/mcp-code/blob/main/examples/11_spark_connect_zero_secret_agent.py), and [`examples/12_custom_extension_and_contracts.py`](https://github.com/byvasu/mcp-code/blob/main/examples/12_custom_extension_and_contracts.py).
 
 ### Upgrade
 
 ```bash
 pip install -U mcp-code
-# optional fast JSON codec (orjson + msgspec)
-pip install "mcp-code[fast]>=0.2.2"
+# Tier-1 local analytical compute (DuckDB + PyArrow)
+pip install "mcp-code[data]>=0.3.0"
+# Tier-2 zero-JVM Spark Connect (Databricks / EMR / Apache Spark 4.x)
+pip install "mcp-code[spark]>=0.3.0"
 ```
 
 ### Links
 
-- **PyPI:** https://pypi.org/project/mcp-code/0.2.2/
+- **PyPI:** https://pypi.org/project/mcp-code/0.3.0/
 - **Documentation:** https://byvasu.github.io/mcp-code/
-- **Full Changelog:** https://github.com/byvasu/mcp-code/compare/v0.2.1...v0.2.2
+- **Full Changelog:** https://github.com/byvasu/mcp-code/compare/v0.2.2...v0.3.0

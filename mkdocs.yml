@@ -64,6 +64,7 @@ nav:
       - Connectors & ToolCaller: guides/tool-caller.md
       - Agent Framework Integrations: guides/sdk-integrations.md
       - Authentication & Security: guides/authentication.md
+      - Data & Compute Extensions (DuckDB & Spark): guides/data-extensions.md
       - Extending mcp-code: guides/extensibility.md
   - Explanation:
       - Host Broker, Sandboxes & Context: guides/context-and-sandboxes.md

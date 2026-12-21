@@ -158,7 +158,11 @@ class LocalJsonlSpillStore:
             row_count=len(rows),
             schema=schema,
             summary=f"Spilled {len(rows)} rows ({size:,} bytes) to {path.name}",
-            metadata={"format": "jsonl", "store": "local_jsonl"},
+            metadata={
+                "format": "jsonl",
+                "store": "local_jsonl",
+                "relative_path": path.relative_to(self.scratch_dir).as_posix(),
+            },
         )
 
     def write_payload(
@@ -181,7 +185,11 @@ class LocalJsonlSpillStore:
             size_bytes=len(encoded),
             schema=[str(k) for k in schema],
             summary=f"Spilled payload ({len(encoded):,} bytes) to {path.name}",
-            metadata={"format": "json", "store": "local_jsonl"},
+            metadata={
+                "format": "json",
+                "store": "local_jsonl",
+                "relative_path": path.relative_to(self.scratch_dir).as_posix(),
+            },
         )
 
 
