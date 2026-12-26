@@ -51,7 +51,7 @@ jobs:
       - name: Generate SHA-256 checksums
         run: (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS.txt)
       - name: Attest SLSA build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.whl
